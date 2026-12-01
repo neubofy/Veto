@@ -54,7 +54,16 @@ class TheftModeService : Service(), TheftEventListener {
             .setOngoing(true)
             .build()
             
-        startForeground(NOTIFICATION_ID, notification)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            androidx.core.app.ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
         
         sensorManager.register()
     }
@@ -65,6 +74,10 @@ class TheftModeService : Service(), TheftEventListener {
             onGoodEvent(type)
         } else if (intent?.action == "ACTION_BAD_EVENT_WRONG_PASS") {
             onBadEvent("wrong_password")
+        } else if (intent?.action == "ACTION_BAD_EVENT_WRONG_PASS_LIMIT") {
+            onBadEvent("wrong_password_limit")
+        } else if (intent?.action == "ACTION_BAD_EVENT_RE_TRIGGER") {
+            onBadEvent("re_trigger")
         }
         
         // If theft mode was disabled while we were starting up

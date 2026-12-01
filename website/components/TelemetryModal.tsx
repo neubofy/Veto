@@ -15,15 +15,19 @@ export default function TelemetryModal({ selectedOutput, history, pin, onClose, 
   const [decryptedPayload, setDecryptedPayload] = useState<any>(null);
   const [isDecrypting, setIsDecrypting] = useState(false);
 
-  const matchingEntries = history.filter(h => h.command === selectedOutput || h.command.startsWith(selectedOutput) || h.id === selectedOutput);
-  if (matchingEntries.length === 0) return null;
+  const targetCmd = selectedOutput.trim().toLowerCase();
+  const matchingEntries = history.filter(h => {
+    const cmd = (h.command || '').toLowerCase();
+    const id = (h.id || '').toLowerCase();
+    return id === targetCmd || cmd === targetCmd || cmd.startsWith(targetCmd + ' ');
+  });
 
   const mainDoc = matchingEntries[0];
-  const historyList = Array.isArray(mainDoc.history) && mainDoc.history.length > 0
-    ? mainDoc.history
-    : [mainDoc];
+  const historyList = mainDoc
+    ? (Array.isArray(mainDoc.history) && mainDoc.history.length > 0 ? mainDoc.history : [mainDoc])
+    : [];
 
-  const currentItem = historyList[currentIndex] || historyList[0];
+  const currentItem = historyList[currentIndex] || historyList[0] || null;
 
   React.useEffect(() => {
     let active = true;
@@ -63,25 +67,41 @@ export default function TelemetryModal({ selectedOutput, history, pin, onClose, 
       }
     };
     
-    decrypt();
+    if (currentItem) decrypt();
     return () => { active = false; };
   }, [currentItem, pin]);
+
+  if (matchingEntries.length === 0 || !mainDoc || !currentItem) return null;
 
   const handleCopy = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
     alert(`Copied ${label} to clipboard!`);
   };
 
+  const isSafeMediaUrl = (rawUrl: string): boolean => {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol !== 'https:') return false;
+      return parsed.hostname === 'drive.google.com' ||
+             parsed.hostname === 'docs.google.com' ||
+             parsed.hostname.endsWith('.googleusercontent.com');
+    } catch {
+      return false;
+    }
+  };
+
   const extractDriveUrl = (input: any): string | null => {
     if (!input) return null;
     if (typeof input === 'object') {
-      if (input.url && typeof input.url === 'string') return input.url;
+      if (input.url && typeof input.url === 'string' && isSafeMediaUrl(input.url)) return input.url;
       if (input.content && typeof input.content === 'string') return extractDriveUrl(input.content);
     }
     if (typeof input === 'string') {
-      const driveMatch = input.match(/https?:\/\/[^\s]*(?:drive|docs)\.google\.com\/[^\s]+/i) ||
-                         input.match(/https?:\/\/[^\s]+\.(?:mp4|jpg|jpeg|png|3gp|m4a|aac|wav)[^\s]*/i);
-      if (driveMatch) return driveMatch[0].replace(/[.,;)]+$/, '');
+      const driveMatch = input.match(/https:\/\/[^\s]*(?:drive|docs)\.google\.com\/[^\s]+/i);
+      if (driveMatch) {
+        const cleaned = driveMatch[0].replace(/[.,;)]+$/, '');
+        return isSafeMediaUrl(cleaned) ? cleaned : null;
+      }
     }
     return null;
   };
@@ -257,7 +277,7 @@ export default function TelemetryModal({ selectedOutput, history, pin, onClose, 
       }
     }
 
-    if (lat && lon) {
+    if (lat != null && lon != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lon))) {
       const googleEmbedUrl = `https://maps.google.com/maps?q=${lat},${lon}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', width: '100%' }}>

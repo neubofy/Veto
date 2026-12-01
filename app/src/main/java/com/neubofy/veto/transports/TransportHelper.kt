@@ -21,6 +21,7 @@ object TransportHelper {
             is NotificationReplyTransport -> {
                 intent.putExtra(EXTRA_TRANSPORT_TYPE, CommandExecutionWorker.TRANS_NOTIFICATION_REPLY)
                 intent.putExtra(EXTRA_DESTINATION, transport.getDestinationString())
+                transport.getNotificationKey()?.let { intent.putExtra(EXTRA_NOTIF_KEY, it) }
             }
             is InAppTransport -> {
                 intent.putExtra(EXTRA_TRANSPORT_TYPE, CommandExecutionWorker.TRANS_INAPP)
@@ -48,8 +49,7 @@ object TransportHelper {
                 var cached = app.latestStatusBarNotification
                 if (cached?.packageName != destination || cached?.key != notifKey) {
                     val activeNotifs = NotificationListenService.instance?.activeNotifications
-                    cached = activeNotifs?.firstOrNull { it.key == notifKey }
-                        ?: activeNotifs?.firstOrNull { it.packageName == destination }
+                    cached = if (notifKey.isNotBlank()) activeNotifs?.firstOrNull { it.key == notifKey } else null
                 }
                 NotificationReplyTransport(context, cached)
             }

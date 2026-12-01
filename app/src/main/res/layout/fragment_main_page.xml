@@ -56,7 +56,7 @@
                     android:id="@+id/tvDeviceDetails"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="📱 Model: Loading...\n🔋 Battery: Loading...\n🔷 Bluetooth: Loading...\n🌙 DND Mode: Loading...\n🔊 Sound Mode: Loading...\n🔦 Flashlight: Loading..."
+                    android:text="📱 Model: Loading...\n🔋 Battery: Loading...\n🌙 DND Mode: Loading...\n🔊 Sound Mode: Loading...\n🔦 Flashlight: Loading..."
                     android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="14sp"
                     android:lineSpacingExtra="6dp" />

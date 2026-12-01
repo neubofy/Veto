@@ -4,15 +4,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
-import android.telephony.SmsMessage
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.neubofy.veto.data.Settings
 import com.neubofy.veto.data.SettingsRepository
+import com.neubofy.veto.utils.CommandRateLimiter
 import com.neubofy.veto.utils.log
 import com.neubofy.veto.workers.CommandExecutionWorker
-
 
 class SmsReceiver : BroadcastReceiver() {
 
@@ -22,34 +21,43 @@ class SmsReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) {
-            // wrong receiver
             return
         }
-        val bundle = intent.extras ?: return
-        val format = bundle.getString("format") ?: return
-        val pdus = bundle.get("pdus") as Array<ByteArray>? ?: return
+
+        val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
+        if (messages.isNullOrEmpty()) {
+            return
+        }
+
         val subscriptionId = intent.getIntExtra("subscription", -1)
 
-        for (pdu in pdus) {
-            val sms = SmsMessage.createFromPdu(pdu, format)
+        // Concatenate multipart SMS PDUs grouped by sender
+        val groupedBySender = LinkedHashMap<String, StringBuilder>()
+        for (sms in messages) {
+            val sender = sms.originatingAddress
+            val body = sms.messageBody
+            if (sender.isNullOrBlank() || body.isNullOrBlank()) continue
+            groupedBySender.getOrPut(sender) { StringBuilder() }.append(body)
+        }
 
-            val phoneNumber = sms.originatingAddress
-            if (phoneNumber.isNullOrBlank()) {
-                context.log().i(TAG, "Cannot handle SMS: phoneNumber is empty!")
-                return
+        if (groupedBySender.isEmpty()) {
+            return
+        }
+
+        val settings = SettingsRepository.getInstance(context)
+        val vetoTriggerWord = (settings.get(Settings.SET_Veto_COMMAND) as String).trim()
+        if (vetoTriggerWord.isEmpty()) return
+
+        for ((phoneNumber, bodyBuilder) in groupedBySender) {
+            val msg = bodyBuilder.toString().trim()
+            if (!msg.startsWith(vetoTriggerWord, ignoreCase = true)) {
+                continue
             }
 
-            val msg = sms.messageBody
-            if (msg.isNullOrBlank()) {
-                context.log().i(TAG, "Cannot handle SMS: msg is empty!")
-                return
-            }
-
-            // Early sanity check + abort
-            val settings = SettingsRepository.getInstance(context)
-            val vetoTriggerWord = (settings.get(Settings.SET_Veto_COMMAND) as String).lowercase()
-            if (!msg.lowercase().startsWith(vetoTriggerWord)) {
-                return
+            val decision = CommandRateLimiter.tryAcquire("sms:$phoneNumber")
+            if (!decision.allowed) {
+                context.log().w(TAG, "Dropped SMS command from $phoneNumber: ${decision.reason}")
+                continue
             }
 
             val inputData = workDataOf(

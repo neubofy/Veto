@@ -32,6 +32,9 @@ class TheftSuspectedActivity : VetoActivity() {
     
     @Volatile
     private var isDisturbActive = false
+    private var finishReceiver: BroadcastReceiver? = null
+    private var disturbReceiver: BroadcastReceiver? = null
+    private var unlockReceiver: BroadcastReceiver? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,7 +104,6 @@ class TheftSuspectedActivity : VetoActivity() {
 
                     override fun onDismissError() {
                         super.onDismissError()
-                        endTheftMode()
                     }
                 })
             } else {
@@ -112,25 +114,23 @@ class TheftSuspectedActivity : VetoActivity() {
         hideSystemUI()
 
         val filter = IntentFilter("com.neubofy.veto.ACTION_FINISH_LOCK_SCREEN")
-        val receiver = object : BroadcastReceiver() {
+        finishReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action == "com.neubofy.veto.ACTION_FINISH_LOCK_SCREEN") {
                     finish()
                 }
             }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(receiver, filter)
-        }
-        
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, finishReceiver, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+
         // Listen for DisturbThief events
         val disturbFilter = IntentFilter().apply {
             addAction("com.neubofy.veto.ACTION_DISTURB_START")
             addAction("com.neubofy.veto.ACTION_DISTURB_STOP")
         }
-        val disturbReceiver = object : BroadcastReceiver() {
+        disturbReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 when (intent?.action) {
                     "com.neubofy.veto.ACTION_DISTURB_START" -> isDisturbActive = true
@@ -138,22 +138,22 @@ class TheftSuspectedActivity : VetoActivity() {
                 }
             }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(disturbReceiver, disturbFilter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(disturbReceiver, disturbFilter)
-        }
-        
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, disturbReceiver, disturbFilter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+
         // Also listen for USER_PRESENT (device unlocked)
         val unlockFilter = IntentFilter(Intent.ACTION_USER_PRESENT)
-        val unlockReceiver = object : BroadcastReceiver() {
+        unlockReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action == Intent.ACTION_USER_PRESENT) {
                     endTheftMode()
                 }
             }
         }
-        registerReceiver(unlockReceiver, unlockFilter)
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, unlockReceiver, unlockFilter, androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+        )
 
         if (intent.getBooleanExtra("isConfirmed", false)) {
             countDownTimer?.cancel()
@@ -227,6 +227,12 @@ class TheftSuspectedActivity : VetoActivity() {
     override fun onDestroy() {
         super.onDestroy()
         countDownTimer?.cancel()
+        listOf(finishReceiver, disturbReceiver, unlockReceiver).forEach { r ->
+            if (r != null) try { unregisterReceiver(r) } catch (_: Exception) {}
+        }
+        finishReceiver = null
+        disturbReceiver = null
+        unlockReceiver = null
     }
 
 

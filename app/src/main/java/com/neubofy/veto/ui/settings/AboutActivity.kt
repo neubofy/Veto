@@ -26,7 +26,7 @@ import java.net.URL
 class AboutActivity : AppCompatActivity() {
 
     companion object {
-        const val ABOUT_MD_URL = "https://raw.githubusercontent.com/neubofy/Vito/main/ABOUT.md"
+        const val ABOUT_MD_URL = "https://raw.githubusercontent.com/neubofy/Veto/main/ABOUT.md"
         const val GITHUB_PROFILE = "https://github.com/pawanwashudev-official"
         const val WEBSITE = "https://veto.neubofy.in"
         const val EMAIL = "support@neubofy.in"

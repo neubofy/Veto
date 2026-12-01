@@ -16,6 +16,7 @@ import com.neubofy.veto.R
 import com.neubofy.veto.data.SettingsRepository
 
 class LockScreenMessage : VetoActivity() {
+    private var finishReceiver: android.content.BroadcastReceiver? = null
 
     private lateinit var settings: SettingsRepository
 
@@ -71,7 +72,6 @@ class LockScreenMessage : VetoActivity() {
 
                     override fun onDismissError() {
                         super.onDismissError()
-                        finish()
                     }
                 })
             } else {
@@ -82,18 +82,27 @@ class LockScreenMessage : VetoActivity() {
         hideSystemUI()
 
         val filter = android.content.IntentFilter("com.neubofy.veto.ACTION_FINISH_LOCK_SCREEN")
-        val receiver = object : android.content.BroadcastReceiver() {
+        finishReceiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: android.content.Intent?) {
                 if (intent?.action == "com.neubofy.veto.ACTION_FINISH_LOCK_SCREEN") {
                     finish()
                 }
             }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(receiver, filter)
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            finishReceiver,
+            filter,
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        finishReceiver?.let {
+            try { unregisterReceiver(it) } catch (_: Exception) {}
         }
+        finishReceiver = null
     }
 
 

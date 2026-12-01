@@ -77,19 +77,6 @@ class GpsLocationProvider<T>(
             return def
         }
 
-        // Countdown to stop the job after some timeout
-        // Job() is important! Without it, if we coroutineScope.cancel() during cleanup,
-        // it will cancel the parent CoroutineScope as well.
-        // We don't want that, since other location providers may be pending in that scope, too.
-        coroutineScope = CoroutineScope(currentCoroutineContext() + Job())
-
-        coroutineScope?.launch(Dispatchers.IO) {
-            delay(MAX_GPS_DURATION_MILLIS - 5_000)
-
-            context.log().d(TAG, "Stopping locating due to timeout. Sending best location so far.")
-            sendBestLocationAndFinish()
-        }
-
         // Accuracy is only really meaningful with GPS, which can improve over time.
         if (requestedAccuracy != null) {
             context.log().w(TAG, "Forcing GPS provider since accuracy is set.")
@@ -102,6 +89,16 @@ class GpsLocationProvider<T>(
             transport.send(context, msg, commandName)
             def.complete(Unit)
             return def
+        }
+
+        // Countdown to stop the job after some timeout
+        coroutineScope = CoroutineScope(currentCoroutineContext() + Job())
+
+        coroutineScope?.launch(Dispatchers.IO) {
+            delay(MAX_GPS_DURATION_MILLIS - 5_000)
+
+            context.log().d(TAG, "Stopping locating due to timeout. Sending best location so far.")
+            sendBestLocationAndFinish()
         }
 
         context.log()

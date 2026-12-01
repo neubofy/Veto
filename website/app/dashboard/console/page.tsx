@@ -71,7 +71,7 @@ export default function ConsolePage() {
   useEffect(() => {
     if (activeCmd && isCommandPending) {
       const baseCmd = activeCmd.split(' ')[0];
-      const latestResult = history.find((h: any) => h.command === baseCmd || h.command.startsWith(baseCmd));
+      const latestResult = history.find((h: any) => h.id === baseCmd.toLowerCase() || h.command?.toLowerCase() === baseCmd.toLowerCase() || h.command?.toLowerCase().startsWith(baseCmd.toLowerCase() + ' '));
       if (latestResult && new Date(latestResult.timestamp).getTime() > commandStartTime) {
         setIsCommandPending(false);
         setActiveCmd(null);

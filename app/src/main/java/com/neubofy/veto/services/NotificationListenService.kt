@@ -9,6 +9,8 @@ import androidx.work.workDataOf
 import com.neubofy.veto.VetoApplication
 import com.neubofy.veto.data.Settings
 import com.neubofy.veto.data.SettingsRepository
+import com.neubofy.veto.utils.CommandRateLimiter
+import com.neubofy.veto.utils.log
 import com.neubofy.veto.workers.CommandExecutionWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,15 +74,22 @@ class NotificationListenService : NotificationListenerService() {
 
         // Deduplicate: same package + same message within 5 seconds = drop
         val now = System.currentTimeMillis()
-        // Clean up expired entries (> 10s old) so memory doesn't accumulate
-        recentCommands.entries.removeAll { (now - it.value) > 10000 }
-
         val commandKey = "${sbn.packageName}_$message"
-        val lastSeen = recentCommands[commandKey]
-        if (lastSeen != null && (now - lastSeen) < 5000) {
+        synchronized(recentCommands) {
+            recentCommands.entries.removeAll { (now - it.value) > 10000 }
+            val lastSeen = recentCommands[commandKey]
+            if (lastSeen != null && (now - lastSeen) < 5000) {
+                return
+            }
+            recentCommands[commandKey] = now
+        }
+
+        // Sliding-window rate limit & PIN lockout per app/conversation
+        val rateDecision = CommandRateLimiter.tryAcquire("notif:${sbn.packageName}")
+        if (!rateDecision.allowed) {
+            log().w("NotificationListenService", "Dropped notification command from ${sbn.packageName}: ${rateDecision.reason}")
             return
         }
-        recentCommands[commandKey] = now
 
         (applicationContext as VetoApplication).latestStatusBarNotification = sbn
 

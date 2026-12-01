@@ -43,7 +43,7 @@ class WifiScan(
 
         val intentFilter = IntentFilter()
         intentFilter.addAction(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
-        context.registerReceiver(wifiScanReceiver, intentFilter)
+        androidx.core.content.ContextCompat.registerReceiver(context, wifiScanReceiver, intentFilter, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
 
         // TODO: This is subject to throttling: https://developer.android.com/develop/connectivity/wifi/wifi-scan#wifi-scan-throttling
         // Therefore we need to become a foreground app (== have a foreground service...)

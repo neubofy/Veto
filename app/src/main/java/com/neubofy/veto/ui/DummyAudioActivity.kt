@@ -50,7 +50,6 @@ class DummyAudioActivity : AppCompatActivity() {
         @Suppress("DEPRECATION")
         overridePendingTransition(0, 0)
 
-        moveTaskToBack(true)
 
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -68,8 +67,7 @@ class DummyAudioActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
-        // Ignore re-delivery: a recording is already running
+        // Ignore re-delivery without overwriting originating transport intent
     }
 
     private fun startRecording() {
@@ -79,8 +77,13 @@ class DummyAudioActivity : AppCompatActivity() {
         val ctx = applicationContext
         val audioDir = MediaStorageManager.getAudioDir(ctx)
         val outputFile = File(audioDir, "audio_${System.currentTimeMillis()}.m4a")
+        val durationSecs = intent.getLongExtra(com.neubofy.veto.commands.AudioCommand.EXTRA_DURATION_SECS, 30L).coerceIn(1L, 300L)
+        val originatingTransport = com.neubofy.veto.transports.TransportHelper.getTransportFromIntent(ctx, intent)
 
         appScope.launch {
+            val pm = ctx.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+            val wakeLock = pm?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "Veto:AudioCapture")
+            try { wakeLock?.acquire((durationSecs + 20L) * 1000L) } catch (_: Exception) {}
             com.neubofy.veto.utils.CommandQueueManager.runMediaCommandInQueue {
                 val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     MediaRecorder(ctx)
@@ -98,7 +101,6 @@ class DummyAudioActivity : AppCompatActivity() {
                     recorder.prepare()
                     recorder.start()
 
-                    val durationSecs = intent.getLongExtra(com.neubofy.veto.commands.AudioCommand.EXTRA_DURATION_SECS, 30L)
                     ctx.log().i(TAG, "Started recording audio (${durationSecs}s) in transparent activity...")
                     delay(durationSecs * 1000L)
 
@@ -106,7 +108,7 @@ class DummyAudioActivity : AppCompatActivity() {
                     recorder.release()
 
                     // Send Step 2 status message
-                    val transport = com.neubofy.veto.transports.TransportHelper.getTransportFromIntent(ctx, intent)
+                    val transport = originatingTransport
                     val serverTransport = NextJsServerTransport(ctx)
                     val msg = "Audio captured successfully! Saved locally to ${outputFile.name}. Queued for Google Drive upload..."
                     serverTransport.send(ctx, msg, "audio")
@@ -122,10 +124,11 @@ class DummyAudioActivity : AppCompatActivity() {
 
                 } catch (e: Exception) {
                     ctx.log().e(TAG, "Audio recording failed: ${e.message}")
-                    val transport = com.neubofy.veto.transports.TransportHelper.getTransportFromIntent(ctx, intent)
-                    transport.send(ctx, "Audio recording failed: ${e.message}", "audio")
+                    originatingTransport.send(ctx, "Audio recording failed: ${e.message}", "audio")
                     try { recorder.release() } catch (_: Exception) {}
                     runOnUiThread { finish() }
+                } finally {
+                    try { if (wakeLock?.isHeld == true) wakeLock.release() } catch (_: Exception) {}
                 }
             }
         }

@@ -15,7 +15,6 @@ import kotlinx.coroutines.job
 // Order matters for the home screen
 fun availableCommands(context: Context): List<Command> {
     val commands = mutableListOf(
-        BluetoothCommand(context),
         CameraCommand(context),
         FlashCommand(context),
         GpsCommand(context),
@@ -70,12 +69,28 @@ class CommandHandler<T>
         when (parsed) {
             is ParserResult.Success -> {
                 context.log().d(TAG, "Executing command: ${parsed.command.keyword}")
+                val rateKey = when (transport) {
+                    is com.neubofy.veto.transports.SmsTransport -> "sms:${transport.getDestinationString()}"
+                    is com.neubofy.veto.transports.NotificationReplyTransport -> "notif:${transport.getDestinationString()}"
+                    else -> "other:${transport.getDestinationString()}"
+                }
                 if (!transport.isAllowed(parsed)) {
+                    val lockedOut = com.neubofy.veto.utils.CommandRateLimiter.recordAuthFailure(rateKey)
+                    if (lockedOut) {
+                        context.log().w(TAG, "Rate limiter locked out $rateKey due to repeated failed auth attempts.")
+                    }
                     context.log().e(TAG, "Aborting, the transport denied the access.")
                     return
                 }
+                com.neubofy.veto.utils.CommandRateLimiter.recordAuthSuccess(rateKey)
                 if (showUsageNotification) {
-                    showUsageNotification(context, rawCommand)
+                    val sanitizedCmd = buildString {
+                        append(parsed.triggerWord)
+                        if (parsed.pin != null) append(" ****")
+                        append(" ").append(parsed.command.keyword)
+                        if (parsed.args.isNotEmpty()) append(" ").append(parsed.args.joinToString(" "))
+                    }
+                    showUsageNotification(context, sanitizedCmd)
                 }
 
                 // Only call this if we are actually handling the command, and not aborting.

@@ -19,11 +19,18 @@ class PermissionView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0,
 ) : LinearLayout(context, attrs), DefaultLifecycleObserver {
+    private var observedLifecycle: androidx.lifecycle.Lifecycle? = null
 
     private val binding = ItemPermissionBinding.inflate(LayoutInflater.from(context), this, true)
 
     private lateinit var p: Permission
     private lateinit var activity: Activity
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        observedLifecycle?.removeObserver(this)
+        observedLifecycle = null
+    }
 
     override fun onResume(owner: LifecycleOwner) {
         super.onResume(owner)
@@ -33,6 +40,8 @@ class PermissionView @JvmOverloads constructor(
     fun setPermission(p: Permission, activity: AppCompatActivity, hideDescription: Boolean = false) {
         this.p = p
         this.activity = activity
+        observedLifecycle?.removeObserver(this)
+        observedLifecycle = activity.lifecycle
         activity.lifecycle.addObserver(this)
         updateView()
     }

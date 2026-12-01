@@ -12,7 +12,7 @@ class VetoFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        log().i(TAG, "New Firebase token received: $token")
+        log().i(TAG, "New Firebase token received (redacted).")
         
         // Save to Firestore via Next.js Dashboard API if paired
         com.neubofy.veto.utils.DashboardSync.uploadTokenIfPaired(this)
@@ -25,7 +25,7 @@ class VetoFirebaseMessagingService : FirebaseMessagingService() {
 
         // Check if message contains a data payload.
         if (remoteMessage.data.isNotEmpty()) {
-            log().i(TAG, "Message data payload: ${remoteMessage.data}")
+            log().i(TAG, "Received encrypted FCM command payload.")
             
             val encryptedCommandStr = remoteMessage.data["encryptedCommand"]
             
@@ -64,7 +64,12 @@ class VetoFirebaseMessagingService : FirebaseMessagingService() {
                 }
                 val fullCommand = "$triggerWord $commandStr"
 
-                log().i(TAG, "Enqueuing FCM command execution: $fullCommand")
+                val rateDecision = com.neubofy.veto.utils.CommandRateLimiter.tryAcquire("fcm:$localUid")
+                if (!rateDecision.allowed) {
+                    log().w(TAG, "Dropped FCM command: ${rateDecision.reason}")
+                    return
+                }
+                log().i(TAG, "Enqueuing FCM command execution.")
 
                 val inputData = androidx.work.workDataOf(
                     com.neubofy.veto.workers.CommandExecutionWorker.KEY_COMMAND to fullCommand,

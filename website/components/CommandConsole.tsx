@@ -23,7 +23,6 @@ const PRESETS = [
   { label: '🔕 Ringer Silent', cmd: 'ringermode silent' },
   { label: '🔦 Flashlight On', cmd: 'flash on' },
   { label: '🛰️ GPS On', cmd: 'gps on' },
-  { label: '🔵 Bluetooth On', cmd: 'bluetooth on' },
   { label: '🌙 DND Off', cmd: 'nodisturb off' },
 ];
 

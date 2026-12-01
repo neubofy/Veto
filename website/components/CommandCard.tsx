@@ -34,7 +34,7 @@ export default function CommandCard({
   history,
   onSelectOutput
 }: CommandCardProps) {
-  const res = history.find(h => h.command === command || h.command.startsWith(command) || h.id === command);
+  const res = history.find(h => h.id === command.toLowerCase() || h.command?.toLowerCase() === command.toLowerCase() || h.command?.toLowerCase().startsWith(command.toLowerCase() + ' ') || h.id === command);
 
   const getBtnStyle = (cmd: string) => {
     if (activeCmd === cmd) {

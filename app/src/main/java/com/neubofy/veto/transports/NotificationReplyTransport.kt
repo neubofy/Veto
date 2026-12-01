@@ -54,6 +54,8 @@ class NotificationReplyTransport(
         }
     )
 
+    fun getNotificationKey(): String? = destination?.key
+
     override fun getDestinationString() = destination?.packageName ?: "Notification Response"
 
     override fun isAllowed(parsed: ParserResult.Success): Boolean {

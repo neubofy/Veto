@@ -12,7 +12,6 @@ import java.io.OutputStreamWriter
 import java.io.PrintWriter
 import java.net.HttpURLConnection
 import java.net.URL
-import java.nio.file.Files
 
 object GoogleDriveUploader {
 
@@ -140,6 +139,7 @@ object GoogleDriveUploader {
                 connection.setRequestProperty("Authorization", "Bearer $token")
                 connection.setRequestProperty("Content-Type", "multipart/related; boundary=$boundary")
                 connection.doOutput = true
+                connection.setChunkedStreamingMode(64 * 1024)
 
                 val outputStream = connection.outputStream
                 val writer = PrintWriter(OutputStreamWriter(outputStream, "UTF-8"), true)
@@ -157,7 +157,7 @@ object GoogleDriveUploader {
                 writer.append("Content-Type: $mimeType\r\n\r\n")
                 writer.flush()
 
-                Files.copy(file.toPath(), outputStream)
+                file.inputStream().use { input -> input.copyTo(outputStream) }
                 outputStream.flush()
 
                 writer.append("\r\n--$boundary--\r\n")
@@ -190,14 +190,11 @@ object GoogleDriveUploader {
             } catch (e: Exception) {
                 onError("Upload exception: ${e.message}")
             } finally {
-                if (!uploadSuccessful && file.exists()) {
-                    releaseToPublicDownloads(context, file, type)
-                }
-                // ALWAYS clean up the temporary app cache file!
-                if (file.exists()) {
+                // Only delete local capture after confirmed upload (never leak covert captures to public Downloads)
+                if (uploadSuccessful && file.exists()) {
                     try {
                         file.delete()
-                        context.log().i(TAG, "Cleaned up temporary cache file: ${file.name}")
+                        context.log().i(TAG, "Cleaned up uploaded cache file: ${file.name}")
                     } catch (e: Exception) {
                         context.log().e(TAG, "Failed to clean up cache file: ${file.name}")
                     }

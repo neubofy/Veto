@@ -253,12 +253,12 @@ class DummyCameraxActivity : AppCompatActivity() {
             ctx.log().e(TAG, "Error writing photo file: ${e.message}")
         }
 
+        val transport = com.neubofy.veto.transports.TransportHelper.getTransportFromIntent(ctx, intent)
         // Close activity IMMEDIATELY so camera hardware is freed
         finish()
 
-        // Offload status notification and Google Drive upload to background scope
-        lifecycleScope.launch(Dispatchers.IO) {
-            val transport = com.neubofy.veto.transports.TransportHelper.getTransportFromIntent(ctx, intent)
+        // Offload status notification and Google Drive upload to a non-Activity scope so finish() does not cancel it
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             val serverTransport = com.neubofy.veto.transports.NextJsServerTransport(ctx)
             val msg = "Photo captured successfully! Saved locally to ${photoFile.name}. Queued for Google Drive upload..."
             serverTransport.send(ctx, msg, commandName)
@@ -306,32 +306,45 @@ class DummyCameraxActivity : AppCompatActivity() {
         val videoFile = File(videosDir, "video_${System.currentTimeMillis()}.mp4")
         val outputOptions = androidx.camera.video.FileOutputOptions.Builder(videoFile).build()
 
-        val pendingRecording = recorder.prepareRecording(this, outputOptions)
+        val pendingRecording = recorder.prepareRecording(this, outputOptions).let { pr ->
+            if (ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                @Suppress("MissingPermission")
+                pr.withAudioEnabled()
+            } else {
+                pr
+            }
+        }
 
-        @Suppress("MissingPermission")
-        val recording = pendingRecording.withAudioEnabled().start(ContextCompat.getMainExecutor(this)) { event ->
+        val finalizeDeferred = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        val recording = pendingRecording.start(ContextCompat.getMainExecutor(this)) { event ->
             if (event is androidx.camera.video.VideoRecordEvent.Finalize) {
                 if (event.hasError()) {
                     ctx.log().e(TAG, "Video capture failed: ${event.error}")
                     videoFile.delete()
+                    finalizeDeferred.complete(false)
+                } else {
+                    finalizeDeferred.complete(true)
                 }
             }
         }
 
         kotlinx.coroutines.delay(30000L) // 30s video
         recording.stop()
+        kotlinx.coroutines.withTimeoutOrNull(10_000L) { finalizeDeferred.await() }
         cameraProvider.unbindAll()
 
         if (videoFile.exists() && videoFile.length() > 0) {
             val transport = com.neubofy.veto.transports.TransportHelper.getTransportFromIntent(ctx, intent)
-            val serverTransport = com.neubofy.veto.transports.NextJsServerTransport(ctx)
-            val msg = "Video captured successfully! Saved locally to ${videoFile.name}. Queued for Google Drive upload..."
-            serverTransport.send(ctx, msg, commandName)
-            if (transport !is com.neubofy.veto.transports.NextJsServerTransport) {
-                transport.send(ctx, msg, commandName)
-            }
             finish()
-            MediaSyncManager.syncRecentMedia(ctx, maxAgeMillis = 60_000L, commandName = commandName, originatingTransport = transport)
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+                val serverTransport = com.neubofy.veto.transports.NextJsServerTransport(ctx)
+                val msg = "Video captured successfully! Saved locally to ${videoFile.name}. Queued for Google Drive upload..."
+                serverTransport.send(ctx, msg, commandName)
+                if (transport !is com.neubofy.veto.transports.NextJsServerTransport) {
+                    transport.send(ctx, msg, commandName)
+                }
+                MediaSyncManager.syncRecentMedia(ctx, maxAgeMillis = 60_000L, commandName = commandName, originatingTransport = transport)
+            }
         } else {
             val transport = com.neubofy.veto.transports.TransportHelper.getTransportFromIntent(ctx, intent)
             transport.send(ctx, "Video recording failed to produce file.", commandName)

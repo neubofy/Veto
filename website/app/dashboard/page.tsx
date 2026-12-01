@@ -61,7 +61,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (activeCmd && isCommandPending) {
       const baseCmd = activeCmd.split(' ')[0];
-      const latestResult = history.find((h: any) => h.command === baseCmd || h.command.startsWith(baseCmd));
+      const latestResult = history.find((h: any) => h.id === baseCmd.toLowerCase() || h.command?.toLowerCase() === baseCmd.toLowerCase() || h.command?.toLowerCase().startsWith(baseCmd.toLowerCase() + ' '));
       if (latestResult && new Date(latestResult.timestamp).getTime() > commandStartTime) {
         setIsCommandPending(false);
         setActiveCmd(null);
@@ -142,6 +142,11 @@ export default function DashboardPage() {
 
   const handleLogout = async () => {
     if (currentAccount) {
+      try {
+        const { getAccountFirebase } = await import('@/lib/firebaseMultiAuth');
+        const { auth: accAuth } = getAccountFirebase(currentAccount.uid);
+        if (accAuth) await signOut(accAuth);
+      } catch {}
       accountManager.removeAccount(currentAccount.uid);
     }
     setHistory([]);
@@ -151,7 +156,7 @@ export default function DashboardPage() {
       accountManager.setActiveAccountUid(nextAcc.uid);
       setActiveUid(nextAcc.uid);
     } else {
-      await signOut(auth);
+      if (auth) await signOut(auth);
       router.push('/login');
     }
   };
@@ -398,15 +403,6 @@ export default function DashboardPage() {
           buttons={[
             { label: 'On', cmd: 'flash on', primary: true },
             { label: 'Off', cmd: 'flash off' }
-          ]}
-          onSendCommand={sendCommand} isPending={isCommandPending}
-          activeCmd={activeCmd} history={history} onSelectOutput={setSelectedOutput}
-        />
-        <CommandCard
-          icon="🔵" title="Bluetooth" command="bluetooth"
-          buttons={[
-            { label: 'On', cmd: 'bluetooth on', primary: true },
-            { label: 'Off', cmd: 'bluetooth off' }
           ]}
           onSendCommand={sendCommand} isPending={isCommandPending}
           activeCmd={activeCmd} history={history} onSelectOutput={setSelectedOutput}

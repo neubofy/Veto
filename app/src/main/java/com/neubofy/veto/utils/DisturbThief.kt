@@ -19,6 +19,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class DisturbThief(private val context: Context) {
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
 
     private var ringtone: Ringtone? = null
     private var isTorchOn = false
@@ -80,8 +81,14 @@ class DisturbThief(private val context: Context) {
 
 
 
+        try {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            wakeLock = pm?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "Veto:DisturbThief")
+            wakeLock?.acquire(35_000L)
+        } catch (_: Exception) {}
+
         // Notify UI
-        context.sendBroadcast(Intent("com.neubofy.veto.ACTION_DISTURB_START"))
+        context.sendBroadcast(Intent("com.neubofy.veto.ACTION_DISTURB_START").setPackage(context.packageName))
 
         val settings = com.neubofy.veto.data.SettingsRepository.getInstance(context)
         val intervalSecs = settings.get(com.neubofy.veto.data.Settings.SET_VOLUME_ENFORCE_INTERVAL) as Int
@@ -157,7 +164,7 @@ class DisturbThief(private val context: Context) {
 
 
         // Notify UI
-        context.sendBroadcast(Intent("com.neubofy.veto.ACTION_DISTURB_STOP"))
+        context.sendBroadcast(Intent("com.neubofy.veto.ACTION_DISTURB_STOP").setPackage(context.packageName))
 
         try {
             vibrator?.cancel()
@@ -165,6 +172,8 @@ class DisturbThief(private val context: Context) {
             Log.e("DisturbThief", "Failed to cancel vibration", e)
         }
 
+        try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
+        wakeLock = null
         volumeJob?.cancel()
         volumeJob = null
 

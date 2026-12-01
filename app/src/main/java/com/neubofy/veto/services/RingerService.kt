@@ -44,6 +44,7 @@ class RingerService : Service() {
     }
 
     private var ringtone: Ringtone? = null
+    private var volumeJob: kotlinx.coroutines.Job? = null
     private var oldRingerMode: Int? = null
     private var oldAlarmVolume: Int? = null
     private var oldInterruptionFilter: Int? = null
@@ -68,7 +69,7 @@ class RingerService : Service() {
         this.log().i(TAG, "RingerService created")
 
         val filter = IntentFilter(Intent.ACTION_USER_PRESENT)
-        registerReceiver(unlockReceiver, filter)
+        androidx.core.content.ContextCompat.registerReceiver(this, unlockReceiver, filter, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
         isReceiverRegistered = true
 
         startForegroundNotification()
@@ -89,7 +90,16 @@ class RingerService : Service() {
             .build()
 
         val notifId = 88192
-        startForeground(notifId, notification)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            androidx.core.app.ServiceCompat.startForeground(
+                this,
+                notifId,
+                notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            )
+        } else {
+            startForeground(notifId, notification)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -97,16 +107,18 @@ class RingerService : Service() {
 
         val settings = SettingsRepository.getInstance(this)
         val ringtoneUriStr = settings.get(Settings.SET_RINGER_TONE) as String
+        volumeJob?.cancel()
+        ringtone?.stop()
         ringtone = RingerUtils.getRingtone(this, ringtoneUriStr)
 
         raiseVolumeToMax()
         ringtone?.play()
 
-        val intervalSecs = settings.get(Settings.SET_VOLUME_ENFORCE_INTERVAL) as Int
+        val intervalSecs = (settings.get(Settings.SET_VOLUME_ENFORCE_INTERVAL) as Int).coerceAtLeast(1)
         val intervalMs = intervalSecs * 1000L
 
         // Volume Lock Loop
-        serviceScope.launch {
+        volumeJob = serviceScope.launch {
             val startTime = System.currentTimeMillis()
             val maxDurationMillis = durationSecs * 1000L
 
@@ -172,6 +184,8 @@ class RingerService : Service() {
             } catch (_: Exception) {}
             isReceiverRegistered = false
         }
+        volumeJob?.cancel()
+        serviceScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         ringtone?.stop()
         resetVolume()
     }

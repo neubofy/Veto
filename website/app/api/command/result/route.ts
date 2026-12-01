@@ -33,7 +33,14 @@ export async function POST(req: Request) {
     }
 
     const fullCommandName = command || 'unknown';
-    const baseCommandName = fullCommandName.split(' ')[0].toLowerCase();
+    if (typeof fullCommandName !== 'string') {
+      return NextResponse.json({ error: 'Invalid command name' }, { status: 400 });
+    }
+    const baseCommandName = fullCommandName.trim().split(/\s+/)[0].toLowerCase();
+    const SAFE_CMD_REGEX = /^[a-z0-9_-]{1,32}$/;
+    if (!SAFE_CMD_REGEX.test(baseCommandName)) {
+      return NextResponse.json({ error: 'Invalid command identifier' }, { status: 400 });
+    }
 
     const payload = { type: 'encrypted', content: result };
 

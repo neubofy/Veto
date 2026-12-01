@@ -52,6 +52,13 @@ export const accountManager = {
     }
     
     localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+    if (this.getActiveAccountUid() === uid) {
+      if (accounts.length > 0) {
+        this.setActiveAccountUid(accounts[0].uid);
+      } else {
+        localStorage.removeItem('veto_active_account_uid');
+      }
+    }
   },
 
   getDefaultAccountUid(): string | null {

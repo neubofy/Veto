@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 const val EXTRA_RING_DURATION: String = "EXTRA_RING_DURATION"
 
 class RingerActivity : VetoActivity() {
+    private var isRequestingUnlock = false
 
     companion object {
         fun newInstance(context: Context, duration: Int) {
@@ -70,10 +71,20 @@ class RingerActivity : VetoActivity() {
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                isRequestingUnlock = true
                 km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
                     override fun onDismissSucceeded() {
                         super.onDismissSucceeded()
+                        isRequestingUnlock = false
                         stopAndFinish()
+                    }
+                    override fun onDismissCancelled() {
+                        super.onDismissCancelled()
+                        isRequestingUnlock = false
+                    }
+                    override fun onDismissError() {
+                        super.onDismissError()
+                        isRequestingUnlock = false
                     }
                 })
             } else {
@@ -94,7 +105,7 @@ class RingerActivity : VetoActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager?
-        if (km?.isKeyguardLocked == true) {
+        if (!isRequestingUnlock && km?.isKeyguardLocked == true) {
             val reorderIntent = Intent(this, RingerActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -106,7 +117,7 @@ class RingerActivity : VetoActivity() {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) {
             val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager?
-            if (km?.isKeyguardLocked == true) {
+            if (!isRequestingUnlock && km?.isKeyguardLocked == true) {
                 val reorderIntent = Intent(this, RingerActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NEW_TASK)
                 }

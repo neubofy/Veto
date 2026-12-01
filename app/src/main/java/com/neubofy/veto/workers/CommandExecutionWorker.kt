@@ -55,7 +55,7 @@ class CommandExecutionWorker(
         applicationContext.log()
             .i(
                 TAG,
-                "Starting worker $id for transport=$transportType, destination=$destination, command=$command"
+                "Starting worker $id for transport=$transportType, destination=$destination"
             )
 
         val commandHandler = createCommandHandler(transportType, destination)
@@ -64,8 +64,8 @@ class CommandExecutionWorker(
         val foregroundInfo = createForegroundInfo(command, destination)
         try {
             setForeground(foregroundInfo)
-        } catch (e: IllegalStateException) {
-            applicationContext.log().w(TAG, "Cannot start as foreground: ${e.stackTraceToString()}")
+        } catch (e: Exception) {
+            applicationContext.log().w(TAG, "Cannot start as foreground: ${e.message}")
             // Continue executing, and try work in background
         }
 
@@ -74,30 +74,24 @@ class CommandExecutionWorker(
         } catch (e: Exception) {
             val encRepo = com.neubofy.veto.data.EncryptedSettingsRepository.getInstance(applicationContext)
             val isCloudEnabled = encRepo.isTransportEnabled("cloud")
-            
+            val baseCmdName = command.trim().split(Regex("\\s+")).let { parts ->
+                if (parts.size >= 2) parts[1].lowercase() else parts.firstOrNull()?.lowercase() ?: "unknown"
+            }
+
             if (e is kotlinx.coroutines.CancellationException) {
                 applicationContext.log().w(TAG, "Worker $id was cancelled/interrupted")
                 if (isCloudEnabled) {
                     val transport = com.neubofy.veto.transports.NextJsServerTransport(applicationContext)
-                    transport.send(applicationContext, "Command execution interrupted or cancelled by user.", command)
+                    transport.send(applicationContext, "Command execution interrupted or cancelled by user.", baseCmdName)
                 }
                 throw e
             } else {
                 applicationContext.log().e(TAG, "Worker $id failed with exception: ${e.message}")
                 if (isCloudEnabled) {
                     val transport = com.neubofy.veto.transports.NextJsServerTransport(applicationContext)
-                    transport.send(applicationContext, "Command execution failed: ${e.message}", command)
+                    transport.send(applicationContext, "Command execution failed: ${e.message}", baseCmdName)
                 }
-            }
-        } finally {
-            if (isStopped) {
-                val encRepo = com.neubofy.veto.data.EncryptedSettingsRepository.getInstance(applicationContext)
-                val isCloudEnabled = encRepo.isTransportEnabled("cloud")
-                applicationContext.log().w(TAG, "Worker $id isStopped for command=$command")
-                if (isCloudEnabled) {
-                    val transport = com.neubofy.veto.transports.NextJsServerTransport(applicationContext)
-                    transport.send(applicationContext, "Command execution interrupted or cancelled by user.", command)
-                }
+                return Result.failure()
             }
         }
 
@@ -110,7 +104,7 @@ class CommandExecutionWorker(
         destination: String
     ): CommandHandler<*>? {
         // not required by all transports
-        val subscriptionId = inputData.getInt(KEY_SMS_SUBSCRIPTION_ID, 0)
+        val subscriptionId = inputData.getInt(KEY_SMS_SUBSCRIPTION_ID, -1)
         val notificationKey = inputData.getString(KEY_NOTIF_KEY) ?: ""
 
         val commandHandler: CommandHandler<*> = when (transportType) {
@@ -124,8 +118,7 @@ class CommandExecutionWorker(
                 var cached = app.latestStatusBarNotification
                 if (cached?.packageName != destination || cached?.key != notificationKey) {
                     val activeNotifs = com.neubofy.veto.services.NotificationListenService.instance?.activeNotifications
-                    cached = activeNotifs?.firstOrNull { it.key == notificationKey }
-                        ?: activeNotifs?.firstOrNull { it.packageName == destination }
+                    cached = if (notificationKey.isNotBlank()) activeNotifs?.firstOrNull { it.key == notificationKey } else null
                 }
 
                 if (cached == null) {
@@ -162,7 +155,8 @@ class CommandExecutionWorker(
         val intent = WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)
 
         val title = applicationContext.getString(R.string.executing_title)
-        val text = applicationContext.getString(R.string.executing_text, command, destination)
+        val safeCmd = command.trim().split(Regex("\\s+")).firstOrNull() ?: "veto"
+        val text = applicationContext.getString(R.string.executing_text, safeCmd, destination)
         val cancel = applicationContext.getString(android.R.string.cancel)
 
         val notification = NotificationCompat
@@ -174,11 +168,12 @@ class CommandExecutionWorker(
             .setSmallIcon(R.drawable.ic_notifications)
             .build()
 
-        val notificationId = Random.nextInt(100_000)
+        val notificationId = 100_000 + Random.nextInt(100_000)
 
-        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // TODO: Can we already distinguish here which type of service we will need?
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         } else {

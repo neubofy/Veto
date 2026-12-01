@@ -4,7 +4,6 @@ import android.app.AlarmManager
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.admin.DevicePolicyManager
-import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
@@ -43,12 +42,17 @@ class TheftCommand(context: Context) : Command(context) {
             )
             alarmManager.cancel(pendingIntent)
             
-            // 2. Stop Service
+            // 2. Stop Services, Worker & Notification
             val serviceIntent = Intent(context, TheftModeService::class.java)
             context.stopService(serviceIntent)
-            
+            com.neubofy.veto.services.RingerService.stopRinging(context)
+            androidx.work.WorkManager.getInstance(context).cancelUniqueWork("veto_theft_locate_worker")
+            (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.cancel(701)
+
             // 3. Finish Overlays
-            val finishIntent = Intent("com.neubofy.veto.ACTION_FINISH_LOCK_SCREEN")
+            val finishIntent = Intent("com.neubofy.veto.ACTION_FINISH_LOCK_SCREEN").apply {
+                setPackage(context.packageName)
+            }
             context.sendBroadcast(finishIntent)
             
             transport.send(context, "Theft mode deactivated and system stopped.", keyword)
@@ -188,21 +192,6 @@ class TheftCommand(context: Context) : Command(context) {
             )
         } catch (e: Exception) {
             context.log().w("TheftCommand", "Failed to max volume: ${e.message}")
-        }
-
-        // Bluetooth On
-        try {
-            val btAdapter = BluetoothAdapter.getDefaultAdapter()
-            if (btAdapter != null && !btAdapter.isEnabled) {
-                if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                    @Suppress("DEPRECATION")
-                    btAdapter.enable()
-                } else {
-                    SecureSettings.setBluetooth(context, true)
-                }
-            }
-        } catch (e: Exception) {
-            context.log().w("TheftCommand", "Failed to enable Bluetooth: ${e.message}")
         }
     }
 }
