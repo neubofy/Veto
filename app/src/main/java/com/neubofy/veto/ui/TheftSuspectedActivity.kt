@@ -185,7 +185,13 @@ class TheftSuspectedActivity : VetoActivity() {
         )
         alarmManager.cancel(pendingIntent)
         
-        // Stop the background service and noisy alarms
+        // Stop the background service, ringer, locate worker, and theft notification
+        try {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            nm.cancel(701)
+        } catch (_: Exception) {}
+        com.neubofy.veto.services.RingerService.stopRinging(this)
+        androidx.work.WorkManager.getInstance(this).cancelUniqueWork("veto_theft_locate_worker")
         val serviceIntent = Intent(this, com.neubofy.veto.services.TheftModeService::class.java)
         stopService(serviceIntent)
         

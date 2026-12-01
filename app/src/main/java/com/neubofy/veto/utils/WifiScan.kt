@@ -27,6 +27,7 @@ class WifiScan(
     }
 
     private val wifiManager = context.applicationContext.getSystemService(WifiManager::class.java)
+    private val isFinished = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private val wifiScanReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -56,9 +57,21 @@ class WifiScan(
         }
     }
 
+    fun stop() {
+        if (isFinished.compareAndSet(false, true)) {
+            try {
+                context.unregisterReceiver(this.wifiScanReceiver)
+            } catch (_: Exception) {}
+        }
+    }
+
     @SuppressLint("MissingPermission") // ACCESS_FINE_LOCATION
     private fun onResult() {
-        context.unregisterReceiver(this.wifiScanReceiver)
-        onScanResults(wifiManager.scanResults)
+        if (isFinished.compareAndSet(false, true)) {
+            try {
+                context.unregisterReceiver(this.wifiScanReceiver)
+            } catch (_: Exception) {}
+            onScanResults(wifiManager.scanResults)
+        }
     }
 }

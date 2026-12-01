@@ -1,14 +1,20 @@
 import { NextResponse } from 'next/server';
 
-export const dynamic = 'force-dynamic'; // Prevent static caching to ensure latest release is fetched
+export const revalidate = 300; // Cache GitHub release lookup for 5 minutes to avoid unauthenticated rate limits
 
 export async function GET() {
   try {
+    const headers: Record<string, string> = {
+      'User-Agent': 'Veto-Website',
+      'Accept': 'application/vnd.github.v3+json'
+    };
+    if (process.env.GITHUB_TOKEN) {
+      headers['Authorization'] = `Bearer ${process.env.GITHUB_TOKEN}`;
+    }
+
     const res = await fetch('https://api.github.com/repos/neubofy/Veto/releases/latest', {
-      headers: {
-        'User-Agent': 'Veto-Website',
-        'Accept': 'application/vnd.github.v3+json'
-      }
+      headers,
+      next: { revalidate: 300 }
     });
 
     if (!res.ok) {
@@ -16,7 +22,8 @@ export async function GET() {
     }
 
     const data = await res.json();
-    const apkAssets = data.assets.filter((a: { name: string, browser_download_url: string }) => a.name.endsWith('.apk'));
+    const assets = Array.isArray(data.assets) ? data.assets : [];
+    const apkAssets = assets.filter((a: { name: string, browser_download_url: string }) => a.name.endsWith('.apk'));
 
     if (apkAssets.length === 0) {
       // Fallback if no APK is found in the latest release
@@ -31,7 +38,9 @@ export async function GET() {
     });
 
     const latestApkUrl = apkAssets[0].browser_download_url;
-    return NextResponse.redirect(latestApkUrl);
+    const response = NextResponse.redirect(latestApkUrl);
+    response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    return response;
 
   } catch (error) {
     console.error('Error fetching latest APK:', error);

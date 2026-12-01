@@ -55,6 +55,8 @@ class SmsTransport(
 
     override fun getDestinationString() = phoneNumber
 
+    fun getSubscriptionId() = subscriptionId
+
     override fun isAllowed(parsed: ParserResult.Success): Boolean {
         val encRepo = com.neubofy.veto.data.EncryptedSettingsRepository.getInstance(context)
         if (!encRepo.isTransportEnabled("sms")) {
@@ -116,10 +118,10 @@ class SmsTransport(
             }
         }
 
-        if (msg.length <= 160) {
+        val parts = smsManager.divideMessage(msg)
+        if (parts.size <= 1) {
             smsManager.sendTextMessage(phoneNumber, null, msg, null, null)
         } else {
-            val parts = smsManager.divideMessage(msg)
             smsManager.sendMultipartTextMessage(phoneNumber, null, parts, null, null)
         }
     }

@@ -31,7 +31,9 @@ class TheftConfirmedReceiver : BroadcastReceiver() {
             
             // 1. Start the Foreground Service for sensor monitoring
             val serviceIntent = Intent(context, TheftModeService::class.java)
-            ContextCompat.startForegroundService(context, serviceIntent)
+            try {
+                ContextCompat.startForegroundService(context, serviceIntent)
+            } catch (_: Exception) {}
 
             // 2. Bring the app to the foreground by launching the activity via a high priority notification intent
             val activityIntent = Intent(context, TheftSuspectedActivity::class.java).apply {

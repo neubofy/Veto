@@ -3,6 +3,8 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { auth } from '@/lib/firebaseClient';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
+import { accountManager } from '@/lib/accountManager';
+import { getAccountFirebase } from '@/lib/firebaseMultiAuth';
 import { motion } from 'framer-motion';
 import { ShieldCheck, Crosshair, Lock, BellRing, Smartphone, MapPin, Search, Server, HardDrive, Share2, Shield, Settings } from 'lucide-react';
 
@@ -23,10 +25,12 @@ export default function LandingPage() {
 
   useEffect(() => {
     let unsubscribe: () => void = () => {};
-    if (!auth) {
+    const activeUid = accountManager.getActiveAccountUid() || accountManager.getStoredAccounts()[0]?.uid;
+    const activeAuth = activeUid ? getAccountFirebase(activeUid).auth : auth;
+    if (!activeAuth) {
       setTimeout(() => setLoadingAuth(false), 0);
     } else {
-      unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      unsubscribe = onAuthStateChanged(activeAuth, (currentUser) => {
         setUser(currentUser);
         setLoadingAuth(false);
       });
@@ -35,7 +39,16 @@ export default function LandingPage() {
   }, []);
 
   const handleLogout = async () => {
-    await signOut(auth);
+    const activeUid = accountManager.getActiveAccountUid() || accountManager.getStoredAccounts()[0]?.uid;
+    if (activeUid) {
+      try {
+        const { auth: accAuth } = getAccountFirebase(activeUid);
+        if (accAuth) await signOut(accAuth);
+      } catch {}
+      accountManager.removeAccount(activeUid);
+    }
+    if (auth) await signOut(auth);
+    setUser(null);
   };
 
   return (
@@ -214,7 +227,7 @@ export default function LandingPage() {
               <div style={{ fontSize: '2rem', marginBottom: '1rem' }}>💬</div>
               <h3 style={{ fontSize: '1.2rem', fontWeight: '700', marginBottom: '0.5rem', color: '#58a6ff' }}>2. Offline SMS Control</h3>
               <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.5 }}>
-                Execute commands remotely without an internet connection, including toggling Bluetooth and GPS. If calling from an untrusted number, use your PIN: <code style={{ color: '#58a6ff' }}>VETO &lt;PIN&gt; LOCATE</code>. This temporarily whitelists you. Allowed contacts can simply use: <code style={{ color: '#58a6ff' }}>VETO LOCATE</code>.
+                Execute commands remotely without an internet connection, including toggling GPS, alarm, and lock. If calling from an untrusted number, use your PIN: <code style={{ color: '#58a6ff' }}>VETO &lt;PIN&gt; LOCATE</code>. This temporarily whitelists you. Allowed contacts can simply use: <code style={{ color: '#58a6ff' }}>VETO LOCATE</code>.
               </p>
             </div>
 
@@ -271,7 +284,7 @@ export default function LandingPage() {
                 <span style={{ fontSize: '0.75rem', backgroundColor: 'rgba(235, 163, 54, 0.15)', color: '#eba336', padding: '2px 8px', borderRadius: '4px' }}>Macro</span>
               </div>
               <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', lineHeight: 1.5, margin: 0 }}>
-                The ultimate panic button. Enables Bluetooth (enhancing FMD network visibility), fetches GPS, turns off DND, loops a deafening alarm, and locks the screen, all at once. Pass &quot;end&quot; to cancel.<br/><br/>Usage: <code style={{ color: 'var(--text-primary)' }}>veto theft [end]</code><br/>Requires: <code style={{ color: 'var(--text-primary)' }}>LocationPermission</code>
+                The ultimate panic button. Fetches GPS, turns off DND, loops a deafening alarm, and locks the screen, all at once. Pass &quot;end&quot; to cancel.<br/><br/>Usage: <code style={{ color: 'var(--text-primary)' }}>veto theft [end]</code><br/>Requires: <code style={{ color: 'var(--text-primary)' }}>LocationPermission</code>
               </p>
             </div>
 
@@ -347,16 +360,6 @@ export default function LandingPage() {
               </p>
             </div>
 
-            <div id="cmd-bluetooth" className="glass-panel" style={{ borderRadius: '12px', padding: '1.5rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: '#58a6ff' }}>📡 veto bluetooth</span>
-                <span style={{ fontSize: '0.75rem', backgroundColor: 'rgba(47, 129, 247, 0.15)', color: '#58a6ff', padding: '2px 8px', borderRadius: '4px' }}>Hardware</span>
-              </div>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', lineHeight: 1.5, margin: 0 }}>
-                Remotely toggle Bluetooth connectivity. Perfect for getting your device onto Google&apos;s Find My Device network if it&apos;s disconnected.<br/><br/>Usage: <code style={{ color: 'var(--text-primary)' }}>veto bluetooth [on | off]</code><br/>Requires: <code style={{ color: 'var(--text-primary)' }}>BluetoothConnectPermission</code>
-              </p>
-            </div>
-
             <div id="cmd-nodisturb" className="glass-panel" style={{ borderRadius: '12px', padding: '1.5rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
                 <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: '#58a6ff' }}>🔇 veto nodisturb</span>
@@ -422,7 +425,7 @@ export default function LandingPage() {
             <div id="faq-fmd" className="glass-panel" style={{ borderRadius: '14px', padding: '2rem' }}>
               <h3 style={{ fontSize: '1.25rem', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '0.75rem' }}>Q: Why isn&apos;t this just an alternative to Google Find My Device?</h3>
               <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6, fontSize: '0.95rem' }}>
-                A: Veto isn&apos;t here to replace Google Find My Device; it&apos;s designed to complement it. For example, our `theft` command intentionally turns on Bluetooth to make your device highly visible to the billions of devices on the FMD network, even if it&apos;s completely offline. We fill in the gaps with hardcore features like siren alarms, biometric lockouts, and offline SMS control.
+                A: Veto isn&apos;t here to replace Google Find My Device; it&apos;s designed to complement it. We fill in the gaps with hardcore features like siren alarms, covert photo/video/audio capture, theft-mode lockouts, and offline SMS control.
               </p>
             </div>
 
@@ -465,7 +468,7 @@ export default function LandingPage() {
             <div id="secure-settings" className="glass-panel" style={{ borderRadius: '14px', padding: '2rem' }}>
               <h3 style={{ fontSize: '1.25rem', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '0.75rem' }}>Q: How do I grant Write Secure Settings permission?</h3>
               <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6, fontSize: '0.95rem' }}>
-                A: The <code>WriteSecureSettingsPermission</code> is required for powerful hardware toggles like GPS and Bluetooth. Because Android restricts this for normal apps, you must grant it manually using a computer via ADB (Android Debug Bridge) with the command: <br/><code style={{ display: 'block', marginTop: '8px', padding: '8px', backgroundColor: 'rgba(0,0,0,0.2)', borderRadius: '4px' }}>adb shell pm grant com.neubofy.veto android.permission.WRITE_SECURE_SETTINGS</code>
+                A: The <code>WriteSecureSettingsPermission</code> is required for system-level hardware toggles like GPS. Because Android restricts this for normal apps, you must grant it manually using a computer via ADB (Android Debug Bridge) with the command: <br/><code style={{ display: 'block', marginTop: '8px', padding: '8px', backgroundColor: 'rgba(0,0,0,0.2)', borderRadius: '4px' }}>adb shell pm grant com.neubofy.veto android.permission.WRITE_SECURE_SETTINGS</code>
               </p>
             </div>
 
@@ -582,7 +585,7 @@ export default function LandingPage() {
                 "name": "How do I grant Write Secure Settings permission?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "The WriteSecureSettingsPermission is required for powerful hardware toggles like GPS and Bluetooth. Because Android restricts this for normal apps, you must grant it manually using a computer via ADB with the command: adb shell pm grant com.neubofy.veto android.permission.WRITE_SECURE_SETTINGS"
+                  "text": "The WriteSecureSettingsPermission is required for system-level hardware toggles like GPS. Because Android restricts this for normal apps, you must grant it manually using a computer via ADB with the command: adb shell pm grant com.neubofy.veto android.permission.WRITE_SECURE_SETTINGS"
                 }
               },
               {

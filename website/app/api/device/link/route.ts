@@ -15,17 +15,22 @@ export async function POST(req: Request) {
     const token = authHeader.split('Bearer ')[1];
     let decodedToken;
     try {
-      decodedToken = await adminAuth.verifyIdToken(token);
+      decodedToken = await adminAuth.verifyIdToken(token, true);
     } catch (e) {
       return NextResponse.json({ error: 'Invalid authentication token' }, { status: 401 });
     }
 
     const userId = decodedToken.uid;
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
     const { fcmToken } = body;
 
-    if (!fcmToken) {
-      return NextResponse.json({ error: 'Missing fcmToken' }, { status: 400 });
+    if (typeof fcmToken !== 'string' || fcmToken.trim().length < 10) {
+      return NextResponse.json({ error: 'Missing or invalid fcmToken' }, { status: 400 });
     }
 
     // Save the device's FCM token directly to the user's Firestore document
@@ -38,6 +43,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error('Error linking device:', error);
-    return NextResponse.json({ error: error.message || 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

@@ -29,6 +29,7 @@ class TheftSensorManager(private val context: Context, private val listener: The
     private val handler = Handler(Looper.getMainLooper())
 
     private var isRegistered = false
+    private var wasProximityNear = false
 
     // Debounce tracking
     private var lastBadEventTime = 0L
@@ -76,9 +77,12 @@ class TheftSensorManager(private val context: Context, private val listener: The
             
             when (event.sensor.type) {
                 Sensor.TYPE_PROXIMITY -> {
-                    // Proximity sensors usually report maximum range when "far"
+                    // Only trigger on a near -> far transition (taken out of pocket), not initial desk reading
                     val distance = event.values[0]
-                    if (distance > 0) { // Usually 0 is "near", >0 is "far" (taken out of pocket)
+                    if (distance == 0f) {
+                        wasProximityNear = true
+                    } else if (wasProximityNear) {
+                        wasProximityNear = false
                         triggerBadEvent("proximity_far")
                     }
                 }

@@ -21,7 +21,7 @@ export async function POST(req: Request) {
 
     let decodedToken;
     try {
-      decodedToken = await adminAuth.verifyIdToken(token);
+      decodedToken = await adminAuth.verifyIdToken(token, true);
     } catch (e) {
       return NextResponse.json({ error: 'Invalid authentication token' }, { status: 401 });
     }
@@ -55,8 +55,11 @@ export async function POST(req: Request) {
       }
 
       return NextResponse.json({ success: true, message: 'All user cloud data recursively deleted from Firebase' });
-    } else if (commandName) {
-      const baseCmd = commandName.split(' ')[0].toLowerCase();
+    } else if (typeof commandName === 'string' && commandName.trim()) {
+      const baseCmd = commandName.trim().split(/\s+/)[0].toLowerCase();
+      if (!/^[a-z0-9_-]{1,32}$/.test(baseCmd)) {
+        return NextResponse.json({ error: 'Invalid command name' }, { status: 400 });
+      }
       const commandDocRef = userRef.collection('command_history').doc(baseCmd);
       await commandDocRef.delete();
 
@@ -74,6 +77,6 @@ export async function POST(req: Request) {
     }
   } catch (error: any) {
     console.error('Error deleting data:', error);
-    return NextResponse.json({ error: error.message || 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

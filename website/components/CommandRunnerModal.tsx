@@ -72,18 +72,18 @@ export default function CommandRunnerModal({ commandName, onClose, onConfirm }: 
         {commandName === 'ring' && (
           <div style={{ marginBottom: '1.25rem' }}>
             <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>
-              Ring Duration (5s to 7200s / 2 hours):
+              Ring Duration (5s to 1800s / 30 min max):
             </label>
             <input
               type="number"
               min="5"
-              max="7200"
+              max="1800"
               value={ringSecs}
               onChange={e => setRingSecs(e.target.value)}
               style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid var(--glass-border)', backgroundColor: '#0d1117', color: '#fff' }}
             />
             <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
-              {['30', '180', '600', '1800', '3600', '7200'].map(sec => (
+              {['30', '120', '300', '600', '1200', '1800'].map(sec => (
                 <button key={sec} type="button" onClick={() => setRingSecs(sec)} style={{ padding: '4px 8px', fontSize: '0.75rem', borderRadius: '4px', border: '1px solid var(--glass-border)', background: 'var(--border-light)', cursor: 'pointer' }}>
                   {parseInt(sec) >= 3600 ? `${parseInt(sec)/3600}h` : parseInt(sec) >= 60 ? `${parseInt(sec)/60}m` : `${sec}s`}
                 </button>

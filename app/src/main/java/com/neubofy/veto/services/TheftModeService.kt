@@ -29,6 +29,33 @@ class TheftModeService : Service(), TheftEventListener {
     private lateinit var settings: SettingsRepository
 
     private var lastLocateTime = 0L
+    private var isUnlockReceiverRegistered = false
+
+    private val unlockReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_USER_PRESENT) {
+                Log.i("TheftModeService", "Device unlocked (ACTION_USER_PRESENT). Ending theft mode.")
+                settings.set(Settings.SET_THEFT_MODE_ACTIVE, false)
+                settings.set(Settings.SET_THEFT_MODE_CONFIRMED, false)
+                try {
+                    val alarmManager = getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+                    val alarmIntent = Intent(this@TheftModeService, com.neubofy.veto.receiver.TheftConfirmedReceiver::class.java)
+                    val pendingIntent = android.app.PendingIntent.getBroadcast(
+                        this@TheftModeService, 0, alarmIntent,
+                        android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                    )
+                    alarmManager.cancel(pendingIntent)
+                } catch (_: Exception) {}
+                try {
+                    val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    nm.cancel(701)
+                } catch (_: Exception) {}
+                RingerService.stopRinging(this@TheftModeService)
+                sendBroadcast(Intent("com.neubofy.veto.ACTION_FINISH_LOCK_SCREEN").setPackage(packageName))
+                stopSelf()
+            }
+        }
+    }
 
     companion object {
         private const val CHANNEL_ID = "veto_theft_service"
@@ -66,6 +93,15 @@ class TheftModeService : Service(), TheftEventListener {
         }
         
         sensorManager.register()
+        try {
+            androidx.core.content.ContextCompat.registerReceiver(
+                this,
+                unlockReceiver,
+                android.content.IntentFilter(Intent.ACTION_USER_PRESENT),
+                androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+            )
+            isUnlockReceiverRegistered = true
+        } catch (_: Exception) {}
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -94,6 +130,10 @@ class TheftModeService : Service(), TheftEventListener {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (isUnlockReceiverRegistered) {
+            try { unregisterReceiver(unlockReceiver) } catch (_: Exception) {}
+            isUnlockReceiverRegistered = false
+        }
         sensorManager.unregister()
         disturbThief.stop()
         

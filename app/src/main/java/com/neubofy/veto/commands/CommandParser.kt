@@ -23,6 +23,8 @@ sealed class ParserResult {
         val expected: String,
     ) : ParserResult()
 
+    data class InvalidPin(val attemptedCommand: String) : ParserResult()
+
     data class UnknownCommand(val commandKeyword: String) : ParserResult()
 }
 
@@ -89,7 +91,17 @@ class CommandParser(
             val thirdToken = iter.next()
             commandKeyword = thirdToken
         } else {
-            // No PIN or invalid PIN: treat second token as the command
+            // If secondToken is not a known command and a third token IS a known command, this was a wrong PIN attempt
+            if (!matchesKnownCommand && !expectedPin.isNullOrBlank() && iter.hasNext()) {
+                val thirdToken = iter.next()
+                val thirdMatchesCommand = availableCommands.any {
+                    it.keyword.lowercase() == thirdToken.lowercase()
+                }
+                if (thirdMatchesCommand) {
+                    return ParserResult.InvalidPin(thirdToken)
+                }
+            }
+            // No PIN or unrecognized command
             commandKeyword = secondToken
         }
 

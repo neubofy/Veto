@@ -17,6 +17,7 @@ object TransportHelper {
             is SmsTransport -> {
                 intent.putExtra(EXTRA_TRANSPORT_TYPE, CommandExecutionWorker.TRANS_SMS)
                 intent.putExtra(EXTRA_DESTINATION, transport.getDestinationString())
+                intent.putExtra(EXTRA_SMS_SUBSCRIPTION_ID, transport.getSubscriptionId())
             }
             is NotificationReplyTransport -> {
                 intent.putExtra(EXTRA_TRANSPORT_TYPE, CommandExecutionWorker.TRANS_NOTIFICATION_REPLY)

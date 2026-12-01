@@ -90,7 +90,11 @@ class TheftCommand(context: Context) : Command(context) {
             val badEventIntent = Intent(context, TheftModeService::class.java).apply {
                 action = "ACTION_BAD_EVENT_RE_TRIGGER"
             }
-            androidx.core.content.ContextCompat.startForegroundService(context, badEventIntent)
+            try {
+                androidx.core.content.ContextCompat.startForegroundService(context, badEventIntent)
+            } catch (e: Exception) {
+                context.log().e("TheftCommand", "Failed to start TheftModeService: ${e.message}")
+            }
             
             transport.send(context, "Theft mode is already active. Treated as a bad event (Theft Confirmed).", keyword)
             return

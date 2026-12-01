@@ -17,6 +17,10 @@ on:
       - 'settings.gradle'
       - 'gradle/**'
 
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -107,12 +111,16 @@ jobs:
             done
             echo "Uploading new APK to $TARGET_TAG..."
             gh release upload "$TARGET_TAG" "$APK_PATH" --clobber
+            if [ "$MAKE_LATEST" = "true" ]; then
+              gh release edit "$TARGET_TAG" --latest --prerelease=false
+            fi
           else
             echo "Release $TARGET_TAG does not exist. Creating..."
             if [ "$MAKE_LATEST" = "true" ]; then
               gh release create "$TARGET_TAG" "$APK_PATH" \
                 --title "Release $TARGET_TAG" \
-                --notes "Automated production release via GitHub Actions."
+                --notes "Automated production release via GitHub Actions." \
+                --latest
             else
               gh release create "$TARGET_TAG" "$APK_PATH" \
                 --title "Pre-Release $TARGET_TAG" \

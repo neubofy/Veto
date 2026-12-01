@@ -57,9 +57,8 @@ class DummyCameraxActivity : AppCompatActivity() {
         // Acquire WakeLock to keep CPU active during screen-off capture
         try {
             val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
-            @Suppress("DEPRECATION")
             wakeLock = pm.newWakeLock(
-                android.os.PowerManager.PARTIAL_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                android.os.PowerManager.PARTIAL_WAKE_LOCK,
                 "veto:camera_stealth_wake"
             ).apply { acquire(45000L) }
         } catch (e: Exception) {

@@ -124,8 +124,22 @@ class CommandHandler<T>
                 )
             }
 
+            is ParserResult.InvalidPin -> {
+                val rateKey = when (transport) {
+                    is com.neubofy.veto.transports.SmsTransport -> "sms:${transport.getDestinationString()}"
+                    is com.neubofy.veto.transports.NotificationReplyTransport -> "notif:${transport.getDestinationString()}"
+                    else -> "other:${transport.getDestinationString()}"
+                }
+                val lockedOut = com.neubofy.veto.utils.CommandRateLimiter.recordAuthFailure(rateKey)
+                if (lockedOut) {
+                    context.log().w(TAG, "Rate limiter locked out $rateKey after repeated invalid PIN attempts.")
+                } else {
+                    context.log().w(TAG, "Rejected command '${parsed.attemptedCommand}' due to invalid PIN.")
+                }
+            }
+
             is ParserResult.UnknownCommand -> {
-                context.log().w(TAG, "No command found that matches '${parsed.commandKeyword}'")
+                context.log().w(TAG, "No matching command found.")
             }
         }
     }

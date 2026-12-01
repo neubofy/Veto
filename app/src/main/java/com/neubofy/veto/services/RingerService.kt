@@ -30,10 +30,14 @@ class RingerService : Service() {
             val intent = Intent(context, RingerService::class.java).apply {
                 putExtra(EXTRA_DURATION_SECS, durationSecs)
             }
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (e: Exception) {
+                context.log().e(TAG, "Unable to start RingerService: ${e.message}")
             }
         }
 
@@ -58,7 +62,16 @@ class RingerService : Service() {
             if (intent?.action == Intent.ACTION_USER_PRESENT) {
                 context?.log()?.i(TAG, "Device unlocked by legitimate user (ACTION_USER_PRESENT). Stopping ringer.")
                 val settings = SettingsRepository.getInstance(applicationContext)
-                settings.set(Settings.SET_THEFT_MODE_ACTIVE, false)
+                if (settings.get(Settings.SET_THEFT_MODE_ACTIVE) as? Boolean == true) {
+                    settings.set(Settings.SET_THEFT_MODE_ACTIVE, false)
+                    settings.set(Settings.SET_THEFT_MODE_CONFIRMED, false)
+                    try {
+                        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        nm.cancel(701)
+                    } catch (_: Exception) {}
+                    androidx.work.WorkManager.getInstance(applicationContext).cancelUniqueWork("veto_theft_locate_worker")
+                    stopService(Intent(applicationContext, TheftModeService::class.java))
+                }
                 stopSelf()
             }
         }
@@ -141,23 +154,27 @@ class RingerService : Service() {
     }
 
     private fun raiseVolumeToMax() {
+        val audioManager = getSystemService(AudioManager::class.java)
+        val notificationManager = getSystemService(NotificationManager::class.java)
+
         try {
-            val audioManager = getSystemService(AudioManager::class.java)
-            val notificationManager = getSystemService(NotificationManager::class.java)
-
-            if (oldRingerMode == null) oldRingerMode = audioManager.ringerMode
             if (oldAlarmVolume == null) oldAlarmVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
-
-            audioManager.ringerMode = AudioManager.RINGER_MODE_NORMAL
             val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
             audioManager.setStreamVolume(AudioManager.STREAM_ALARM, maxVolume, 0)
-
-            if (oldInterruptionFilter == null) oldInterruptionFilter = notificationManager.currentInterruptionFilter
-            if (oldNotificationPolicy == null) oldNotificationPolicy = notificationManager.notificationPolicy
-
-            notificationManager.setInterruptionFilter(INTERRUPTION_FILTER_ALL)
         } catch (e: Exception) {
-            this.log().e(TAG, "Error in raiseVolumeToMax: ${e.message}")
+            this.log().e(TAG, "Error setting STREAM_ALARM volume: ${e.message}")
+        }
+
+        try {
+            if (notificationManager.isNotificationPolicyAccessGranted) {
+                if (oldRingerMode == null) oldRingerMode = audioManager.ringerMode
+                audioManager.ringerMode = AudioManager.RINGER_MODE_NORMAL
+                if (oldInterruptionFilter == null) oldInterruptionFilter = notificationManager.currentInterruptionFilter
+                if (oldNotificationPolicy == null) oldNotificationPolicy = notificationManager.notificationPolicy
+                notificationManager.setInterruptionFilter(INTERRUPTION_FILTER_ALL)
+            }
+        } catch (e: Exception) {
+            this.log().e(TAG, "Error updating DND/ringerMode: ${e.message}")
         }
     }
 

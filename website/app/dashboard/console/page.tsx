@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { auth, db } from '@/lib/firebaseClient';
@@ -27,6 +27,7 @@ export default function ConsolePage() {
 
   const [history, setHistory] = useState<any[]>([]);
   const [commandStartTime, setCommandStartTime] = useState<number>(0);
+  const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [pinState, setPinState] = useState<string | null>(null);
   const pin = pinState;
@@ -148,6 +149,9 @@ export default function ConsolePage() {
           setActiveUid(defaultAcc.uid);
           accountManager.setActiveAccountUid(defaultAcc.uid);
         } else {
+          if (activeUid) {
+            accountManager.removeAccount(activeUid);
+          }
           setUser(null);
           setCurrentAccount(null);
           setPin(null);
@@ -168,10 +172,24 @@ export default function ConsolePage() {
   }, [activeUid, router]);
 
   const handleLogout = async () => {
+    if (currentAccount) {
+      try {
+        const { getAccountFirebase } = await import('@/lib/firebaseMultiAuth');
+        const { auth: accAuth } = getAccountFirebase(currentAccount.uid);
+        if (accAuth) await signOut(accAuth);
+      } catch {}
+      accountManager.removeAccount(currentAccount.uid);
+    }
     setHistory([]);
     setPin(null);
-    await signOut(auth);
-    router.push('/login');
+    const nextAcc = accountManager.getStoredAccounts()[0];
+    if (nextAcc) {
+      accountManager.setActiveAccountUid(nextAcc.uid);
+      setActiveUid(nextAcc.uid);
+    } else {
+      if (auth) await signOut(auth);
+      router.push('/login');
+    }
   };
 
   const handleAccountSwitch = (account: StoredAccount) => {
@@ -221,7 +239,8 @@ export default function ConsolePage() {
 
       setFeedback({ type: 'success', text: 'Command sent! Waiting for device response...' });
 
-      setTimeout(() => {
+      if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current);
+      pendingTimerRef.current = setTimeout(() => {
         setIsCommandPending((prev: boolean) => {
           if (prev) {
             setFeedback({ type: 'info', text: 'Command execution in progress on device...' });
@@ -295,6 +314,7 @@ export default function ConsolePage() {
           onUnlock={(unlockedPin) => setPin(unlockedPin)} 
           testPayload={testEncryptedPayload}
           account={currentAccount}
+          onAccountSwitch={handleAccountSwitch}
         />
       )}
 

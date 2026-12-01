@@ -21,7 +21,7 @@ export async function POST(req: Request) {
 
     let decodedToken;
     try {
-      decodedToken = await adminAuth.verifyIdToken(token);
+      decodedToken = await adminAuth.verifyIdToken(token, true);
     } catch (e) {
       return NextResponse.json({ error: 'Invalid authentication token' }, { status: 401 });
     }
@@ -33,6 +33,12 @@ export async function POST(req: Request) {
     try {
       await adminDb.recursiveDelete(userRef);
     } catch (e) {
+      const historySnap = await userRef.collection('command_history').get();
+      if (!historySnap.empty) {
+        const batch = adminDb.batch();
+        historySnap.docs.forEach((doc: any) => batch.delete(doc.ref));
+        await batch.commit();
+      }
       await userRef.delete();
     }
 
@@ -42,6 +48,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, message: 'Account and all data permanently deleted' });
   } catch (error: any) {
     console.error('Error deleting user account:', error);
-    return NextResponse.json({ error: error.message || 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

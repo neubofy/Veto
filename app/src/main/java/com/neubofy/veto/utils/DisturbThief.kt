@@ -137,16 +137,23 @@ class DisturbThief(private val context: Context) {
     }
 
     private fun raiseVolumeToMax() {
-        try {
-            val audioManager = context.getSystemService(AudioManager::class.java)
-            val notificationManager = context.getSystemService(NotificationManager::class.java)
+        val audioManager = context.getSystemService(AudioManager::class.java)
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
 
-            audioManager.ringerMode = AudioManager.RINGER_MODE_NORMAL
+        try {
             val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
             audioManager.setStreamVolume(AudioManager.STREAM_ALARM, maxVolume, 0)
-            notificationManager.setInterruptionFilter(INTERRUPTION_FILTER_ALL)
         } catch (e: Exception) {
-            Log.e("DisturbThief", "Error in raiseVolumeToMax: ${e.message}")
+            Log.e("DisturbThief", "Error setting STREAM_ALARM volume: ${e.message}")
+        }
+
+        try {
+            if (notificationManager.isNotificationPolicyAccessGranted) {
+                audioManager.ringerMode = AudioManager.RINGER_MODE_NORMAL
+                notificationManager.setInterruptionFilter(INTERRUPTION_FILTER_ALL)
+            }
+        } catch (e: Exception) {
+            Log.e("DisturbThief", "Error updating DND/ringerMode: ${e.message}")
         }
     }
 

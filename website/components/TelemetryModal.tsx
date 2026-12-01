@@ -42,6 +42,7 @@ export default function TelemetryModal({ selectedOutput, history, pin, onClose, 
           return;
         }
         
+        if (active) setIsDecrypting(true);
         try {
           const { accountManager } = await import('@/lib/accountManager');
           const uid = accountManager.getActiveAccountUid();

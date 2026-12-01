@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { auth, db } from '@/lib/firebaseClient';
@@ -29,6 +29,7 @@ export default function DashboardPage() {
 
   const [history, setHistory] = useState<any[]>([]);
   const [commandStartTime, setCommandStartTime] = useState<number>(0);
+  const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selectedOutput, setSelectedOutput] = useState<string | null>(null);
   const [modalCmd, setModalCmd] = useState<string | null>(null);
 
@@ -121,6 +122,9 @@ export default function DashboardPage() {
           setActiveUid(defaultAcc.uid);
           accountManager.setActiveAccountUid(defaultAcc.uid);
         } else {
+          if (activeUid) {
+            accountManager.removeAccount(activeUid);
+          }
           setUser(null);
           setCurrentAccount(null);
           setPin(null);
@@ -208,7 +212,8 @@ export default function DashboardPage() {
 
       setFeedback({ type: 'success', text: 'Command sent! Waiting for device response...' });
 
-      setTimeout(() => {
+      if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current);
+      pendingTimerRef.current = setTimeout(() => {
         setIsCommandPending((prev: boolean) => {
           if (prev) {
             setFeedback({ type: 'info', text: 'Command execution in progress on device...' });
@@ -281,8 +286,15 @@ export default function DashboardPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
+      try {
+        const { getAccountFirebase } = await import('@/lib/firebaseMultiAuth');
+        const { auth: accAuth } = getAccountFirebase(user.uid);
+        if (accAuth) await signOut(accAuth);
+      } catch {}
+      accountManager.removeAccount(user.uid);
       setHistory([]);
-      await signOut(auth);
+      setPin(null);
+      if (auth) await signOut(auth);
       router.push('/login');
     } catch (error: any) {
       setFeedback({ type: 'error', text: `Account deletion failed: ${error.message}` });
@@ -363,24 +375,24 @@ export default function DashboardPage() {
         <CommandCard
           icon="📍" title="Locate Device" command="locate"
           onSendCommand={sendCommand} isPending={isCommandPending}
-          activeCmd={activeCmd} history={history} onSelectOutput={setSelectedOutput}
+          activeCmd={activeCmd} history={history} pin={pin} uid={user.uid} onSelectOutput={setSelectedOutput}
         />
         <CommandCard
           icon="🔊" title="Ring Alarm" command="ring"
           onOpenRunnerModal={setModalCmd}
           onSendCommand={sendCommand} isPending={isCommandPending}
-          activeCmd={activeCmd} history={history} onSelectOutput={setSelectedOutput}
+          activeCmd={activeCmd} history={history} pin={pin} uid={user.uid} onSelectOutput={setSelectedOutput}
         />
         <CommandCard
           icon="🔒" title="Lock Device" command="lock"
           onOpenRunnerModal={setModalCmd}
           onSendCommand={sendCommand} isPending={isCommandPending}
-          activeCmd={activeCmd} history={history} onSelectOutput={setSelectedOutput}
+          activeCmd={activeCmd} history={history} pin={pin} uid={user.uid} onSelectOutput={setSelectedOutput}
         />
         <CommandCard
           icon="📊" title="Device Stats" command="stats"
           onSendCommand={sendCommand} isPending={isCommandPending}
-          activeCmd={activeCmd} history={history} onSelectOutput={setSelectedOutput}
+          activeCmd={activeCmd} history={history} pin={pin} uid={user.uid} onSelectOutput={setSelectedOutput}
         />
       </div>
 
@@ -396,7 +408,7 @@ export default function DashboardPage() {
             { label: 'Silent', cmd: 'ringermode silent' }
           ]}
           onSendCommand={sendCommand} isPending={isCommandPending}
-          activeCmd={activeCmd} history={history} onSelectOutput={setSelectedOutput}
+          activeCmd={activeCmd} history={history} pin={pin} uid={user.uid} onSelectOutput={setSelectedOutput}
         />
         <CommandCard
           icon="🔦" title="Flashlight" command="flash"
@@ -405,7 +417,7 @@ export default function DashboardPage() {
             { label: 'Off', cmd: 'flash off' }
           ]}
           onSendCommand={sendCommand} isPending={isCommandPending}
-          activeCmd={activeCmd} history={history} onSelectOutput={setSelectedOutput}
+          activeCmd={activeCmd} history={history} pin={pin} uid={user.uid} onSelectOutput={setSelectedOutput}
         />
         <CommandCard
           icon="🛰️" title="GPS Toggle" command="gps"
@@ -414,7 +426,7 @@ export default function DashboardPage() {
             { label: 'Off', cmd: 'gps off' }
           ]}
           onSendCommand={sendCommand} isPending={isCommandPending}
-          activeCmd={activeCmd} history={history} onSelectOutput={setSelectedOutput}
+          activeCmd={activeCmd} history={history} pin={pin} uid={user.uid} onSelectOutput={setSelectedOutput}
         />
         <CommandCard
           icon="🌙" title="Do Not Disturb" command="nodisturb"
@@ -423,7 +435,7 @@ export default function DashboardPage() {
             { label: 'Off', cmd: 'nodisturb off' }
           ]}
           onSendCommand={sendCommand} isPending={isCommandPending}
-          activeCmd={activeCmd} history={history} onSelectOutput={setSelectedOutput}
+          activeCmd={activeCmd} history={history} pin={pin} uid={user.uid} onSelectOutput={setSelectedOutput}
         />
       </div>
 
@@ -438,13 +450,13 @@ export default function DashboardPage() {
             { label: 'Back', cmd: 'photo back' }
           ]}
           onSendCommand={sendCommand} isPending={isCommandPending}
-          activeCmd={activeCmd} history={history} onSelectOutput={setSelectedOutput}
+          activeCmd={activeCmd} history={history} pin={pin} uid={user.uid} onSelectOutput={setSelectedOutput}
         />
         <CommandCard
           icon="🎙️" title="Record Audio" command="audio"
           onOpenRunnerModal={setModalCmd}
           onSendCommand={sendCommand} isPending={isCommandPending}
-          activeCmd={activeCmd} history={history} onSelectOutput={setSelectedOutput}
+          activeCmd={activeCmd} history={history} pin={pin} uid={user.uid} onSelectOutput={setSelectedOutput}
         />
         <CommandCard
           icon="🎥" title="Record Video" command="video"
@@ -454,7 +466,7 @@ export default function DashboardPage() {
             { label: 'Back', cmd: 'video back' }
           ]}
           onSendCommand={sendCommand} isPending={isCommandPending}
-          activeCmd={activeCmd} history={history} onSelectOutput={setSelectedOutput}
+          activeCmd={activeCmd} history={history} pin={pin} uid={user.uid} onSelectOutput={setSelectedOutput}
         />
         <CommandCard
           icon="🚨" title="Theft Mode" command="theft"
@@ -464,7 +476,7 @@ export default function DashboardPage() {
             { label: 'End', cmd: 'theft end' }
           ]}
           onSendCommand={sendCommand} isPending={isCommandPending}
-          activeCmd={activeCmd} history={history} onSelectOutput={setSelectedOutput}
+          activeCmd={activeCmd} history={history} pin={pin} uid={user.uid} onSelectOutput={setSelectedOutput}
         />
       </div>
 

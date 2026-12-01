@@ -105,6 +105,7 @@
             android:launchMode="singleTop"
             android:showOnLockScreen="true"
             android:showWhenLocked="true"
+            android:turnScreenOn="true"
             android:taskAffinity=""
             android:theme="@style/Theme.Veto.Invisible" />
         <activity
@@ -250,7 +251,11 @@
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="location|camera|microphone|specialUse"
-            tools:node="merge" />
+            tools:node="merge">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Remote anti-theft command execution" />
+        </service>
 
         <!-- https://developer.android.com/guide/topics/resources/app-languages#android12-impl -->
         <service

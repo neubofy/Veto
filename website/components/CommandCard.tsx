@@ -18,6 +18,8 @@ interface CommandCardProps {
   isPending: boolean;
   activeCmd: string | null;
   history: any[];
+  pin?: string | null;
+  uid?: string | null;
   onSelectOutput: (cmd: string) => void;
 }
 
@@ -32,6 +34,8 @@ export default function CommandCard({
   isPending,
   activeCmd,
   history,
+  pin,
+  uid,
   onSelectOutput
 }: CommandCardProps) {
   const res = history.find(h => h.id === command.toLowerCase() || h.command?.toLowerCase() === command.toLowerCase() || h.command?.toLowerCase().startsWith(command.toLowerCase() + ' ') || h.id === command);
@@ -51,20 +55,60 @@ export default function CommandCard({
     return {};
   };
 
-  const getMediaUrl = (payload: any) => {
+  const extractSafeDriveUrl = (payload: any): string | null => {
     if (!payload) return null;
+    let rawUrl: string | null = null;
     if (typeof payload === 'object') {
-      if (payload.type === 'media' && payload.url) return payload.url;
-      if (payload.url) return payload.url;
+      if (payload.type === 'media' && typeof payload.url === 'string') rawUrl = payload.url;
+      else if (typeof payload.url === 'string') rawUrl = payload.url;
+      else if (typeof payload.content === 'string') {
+        const match = payload.content.match(/https:\/\/(?:drive|docs)\.google\.com\/[^\s]+/i);
+        if (match) rawUrl = match[0];
+      }
+    } else if (typeof payload === 'string') {
+      const match = payload.match(/https:\/\/(?:drive|docs)\.google\.com\/[^\s]+/i);
+      if (match) rawUrl = match[0];
     }
-    if (typeof payload === 'string') {
-      const match = payload.match(/https?:\/\/(?:drive|docs)\.google\.com\/[^\s]+/i);
-      if (match) return match[0];
-    }
+    if (!rawUrl) return null;
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol === 'https:' && (parsed.hostname === 'drive.google.com' || parsed.hostname === 'docs.google.com')) {
+        return parsed.toString();
+      }
+    } catch {}
     return null;
   };
 
-  const mediaUrl = res ? getMediaUrl(res.payload) : null;
+  const [mediaUrl, setMediaUrl] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    const resolveMedia = async () => {
+      if (!res?.payload) {
+        if (active) setMediaUrl(null);
+        return;
+      }
+      if (res.payload.type === 'encrypted' && typeof res.payload.content === 'string') {
+        if (!pin || !uid || !['photo', 'video', 'audio'].includes(command.toLowerCase())) {
+          if (active) setMediaUrl(null);
+          return;
+        }
+        try {
+          const { decryptClient } = await import('@/lib/clientCrypto');
+          const decrypted = await decryptClient(res.payload.content, pin, uid);
+          let parsed: any = decrypted;
+          try { parsed = JSON.parse(decrypted); } catch {}
+          if (active) setMediaUrl(extractSafeDriveUrl(parsed));
+        } catch {
+          if (active) setMediaUrl(null);
+        }
+      } else {
+        if (active) setMediaUrl(extractSafeDriveUrl(res.payload));
+      }
+    };
+    resolveMedia();
+    return () => { active = false; };
+  }, [res, pin, uid, command]);
 
   return (
     <div className="glass-panel" style={{

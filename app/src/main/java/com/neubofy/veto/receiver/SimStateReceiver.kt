@@ -50,7 +50,9 @@ class SimStateReceiver : BroadcastReceiver() {
                             this.action = "ACTION_GOOD_EVENT"
                             putExtra("type", "sim_inserted")
                         }
-                        androidx.core.content.ContextCompat.startForegroundService(context, serviceIntent)
+                        try {
+                            androidx.core.content.ContextCompat.startForegroundService(context, serviceIntent)
+                        } catch (_: Exception) {}
                     }
                 }
             }

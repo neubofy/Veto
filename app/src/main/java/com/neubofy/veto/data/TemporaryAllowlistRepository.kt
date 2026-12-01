@@ -79,28 +79,35 @@ class TemporaryAllowlistRepository private constructor(private val context: Cont
         encRepo.setTempAllowlistJson(raw)
     }
 
+    @Synchronized
     fun containsValidNumber(number: String): Boolean {
-        for (ele in list) {
+        val iter = list.iterator()
+        var modified = false
+        while (iter.hasNext()) {
+            val ele = iter.next()
             if (PhoneNumberUtils.compare(ele.number, number)) {
                 if (ele.isExpired()) {
-                    list.remove(ele)
-                    saveList()
+                    iter.remove()
+                    modified = true
                 } else {
+                    if (modified) saveList()
                     return true
                 }
             }
         }
+        if (modified) saveList()
         return false
     }
 
+    @Synchronized
     fun add(number: String, subscriptionId: Int) {
         val now = System.currentTimeMillis()
-
-        for (ele in list) {
+        val iter = list.iterator()
+        while (iter.hasNext()) {
+            val ele = iter.next()
             if (PhoneNumberUtils.compare(ele.number, number)) {
-                val new = ele.copy(createdTimeMillis = now)
-                list.remove(ele)
-                list.add(new)
+                iter.remove()
+                list.add(ele.copy(subscriptionId = subscriptionId, createdTimeMillis = now))
                 saveList()
                 return
             }
@@ -111,10 +118,12 @@ class TemporaryAllowlistRepository private constructor(private val context: Cont
         saveList()
     }
 
+    @Synchronized
     fun getList(): List<TempAllowedNumber> {
-        return list
+        return list.toList()
     }
 
+    @Synchronized
     fun remove(phoneNumber: String) {
         val toRemove = mutableListOf<TempAllowedNumber>()
         for (ele in list) {
@@ -129,6 +138,7 @@ class TemporaryAllowlistRepository private constructor(private val context: Cont
     /**
      * Removes all entries that have expired from the temporary allowlist.
      */
+    @Synchronized
     fun removeExpired(): List<Pair<String, Int>> {
         val toRemove = mutableListOf<TempAllowedNumber>()
         for (ele in list) {

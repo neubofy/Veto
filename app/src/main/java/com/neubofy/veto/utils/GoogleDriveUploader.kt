@@ -18,6 +18,7 @@ object GoogleDriveUploader {
     private const val TAG = "GoogleDriveUploader"
     private const val DRIVE_API_URL = "https://www.googleapis.com/drive/v3/files"
     private const val DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart"
+    private val inFlightUploads = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     private fun getGso(): GoogleSignInOptions {
         return GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
@@ -114,10 +115,14 @@ object GoogleDriveUploader {
     }
 
     fun uploadFile(context: Context, file: File, mimeType: String, type: String, onSuccess: (String) -> Unit, onError: (String) -> Unit) {
+        val fileKey = file.absolutePath
+        if (!inFlightUploads.add(fileKey)) {
+            context.log().i(TAG, "Skipping duplicate in-flight upload for ${file.name}")
+            return
+        }
         Thread {
             var uploadSuccessful = false
             try {
-                val token = getValidToken(context)
                 val prefs = context.getSharedPreferences("veto_drive_prefs", Context.MODE_PRIVATE)
                 val folderId = when (type) {
                     "video" -> prefs.getString("drive_folder_video", null)
@@ -130,66 +135,75 @@ object GoogleDriveUploader {
                     return@Thread
                 }
 
-                val boundary = "==BOUNDARY=="
-                val url = URL(DRIVE_UPLOAD_URL)
-                val connection = url.openConnection() as HttpURLConnection
-                connection.connectTimeout = 30000 // 30 seconds
-                connection.readTimeout = 60000    // 60 seconds
-                connection.requestMethod = "POST"
-                connection.setRequestProperty("Authorization", "Bearer $token")
-                connection.setRequestProperty("Content-Type", "multipart/related; boundary=$boundary")
-                connection.doOutput = true
-                connection.setChunkedStreamingMode(64 * 1024)
+                var attempt = 0
+                while (attempt < 2) {
+                    attempt++
+                    val token = getValidToken(context)
+                    val boundary = "==BOUNDARY=="
+                    val url = URL(DRIVE_UPLOAD_URL)
+                    val connection = url.openConnection() as HttpURLConnection
+                    connection.connectTimeout = 30000
+                    connection.readTimeout = 60000
+                    connection.requestMethod = "POST"
+                    connection.setRequestProperty("Authorization", "Bearer $token")
+                    connection.setRequestProperty("Content-Type", "multipart/related; boundary=$boundary")
+                    connection.doOutput = true
+                    connection.setChunkedStreamingMode(64 * 1024)
 
-                val outputStream = connection.outputStream
-                val writer = PrintWriter(OutputStreamWriter(outputStream, "UTF-8"), true)
+                    val outputStream = connection.outputStream
+                    val writer = PrintWriter(OutputStreamWriter(outputStream, "UTF-8"), true)
 
-                // Metadata part
-                writer.append("--$boundary\r\n")
-                writer.append("Content-Type: application/json; charset=UTF-8\r\n\r\n")
-                val metadata = JSONObject()
-                metadata.put("name", file.name)
-                metadata.put("parents", org.json.JSONArray().put(folderId))
-                writer.append(metadata.toString()).append("\r\n")
+                    writer.append("--$boundary\r\n")
+                    writer.append("Content-Type: application/json; charset=UTF-8\r\n\r\n")
+                    val metadata = JSONObject()
+                    metadata.put("name", file.name)
+                    metadata.put("parents", org.json.JSONArray().put(folderId))
+                    writer.append(metadata.toString()).append("\r\n")
 
-                // File part
-                writer.append("--$boundary\r\n")
-                writer.append("Content-Type: $mimeType\r\n\r\n")
-                writer.flush()
+                    writer.append("--$boundary\r\n")
+                    writer.append("Content-Type: $mimeType\r\n\r\n")
+                    writer.flush()
 
-                file.inputStream().use { input -> input.copyTo(outputStream) }
-                outputStream.flush()
+                    file.inputStream().use { input -> input.copyTo(outputStream) }
+                    outputStream.flush()
 
-                writer.append("\r\n--$boundary--\r\n")
-                writer.flush()
-                writer.close()
+                    writer.append("\r\n--$boundary--\r\n")
+                    writer.flush()
+                    writer.close()
 
-                if (connection.responseCode in 200..299) {
-                    uploadSuccessful = true
-                    val response = connection.inputStream.bufferedReader().use { it.readText() }
-                    val json = JSONObject(response)
-                    val fileId = json.getString("id")
-                    
-                    // We need the webViewLink, which requires a follow-up GET request
-                    val linkUrl = URL("$DRIVE_API_URL/$fileId?fields=webViewLink")
-                    val linkConn = linkUrl.openConnection() as HttpURLConnection
-                    linkConn.connectTimeout = 15000
-                    linkConn.readTimeout = 15000
-                    linkConn.setRequestProperty("Authorization", "Bearer $token")
-                    if (linkConn.responseCode in 200..299) {
-                        val linkRes = linkConn.inputStream.bufferedReader().use { it.readText() }
-                        val linkJson = JSONObject(linkRes)
-                        onSuccess(linkJson.getString("webViewLink"))
+                    val code = connection.responseCode
+                    if (code in 200..299) {
+                        uploadSuccessful = true
+                        val response = connection.inputStream.bufferedReader().use { it.readText() }
+                        val json = JSONObject(response)
+                        val fileId = json.getString("id")
+
+                        val linkUrl = URL("$DRIVE_API_URL/$fileId?fields=webViewLink")
+                        val linkConn = linkUrl.openConnection() as HttpURLConnection
+                        linkConn.connectTimeout = 15000
+                        linkConn.readTimeout = 15000
+                        linkConn.setRequestProperty("Authorization", "Bearer $token")
+                        if (linkConn.responseCode in 200..299) {
+                            val linkRes = linkConn.inputStream.bufferedReader().use { it.readText() }
+                            val linkJson = JSONObject(linkRes)
+                            onSuccess(linkJson.getString("webViewLink"))
+                        } else {
+                            onSuccess("https://drive.google.com/file/d/$fileId/view")
+                        }
+                        break
+                    } else if (code == 401 && attempt == 1) {
+                        context.log().w(TAG, "Drive returned 401; clearing cached OAuth token and retrying once.")
+                        try { com.google.android.gms.auth.GoogleAuthUtil.clearToken(context, token) } catch (_: Exception) {}
                     } else {
-                        onSuccess("https://drive.google.com/file/d/$fileId/view") // Fallback
+                        val errorStream = connection.errorStream?.bufferedReader()?.use { it.readText() }
+                        onError("Upload failed: $code $errorStream")
+                        break
                     }
-                } else {
-                    val errorStream = connection.errorStream?.bufferedReader()?.use { it.readText() }
-                    onError("Upload failed: ${connection.responseCode} $errorStream")
                 }
             } catch (e: Exception) {
                 onError("Upload exception: ${e.message}")
             } finally {
+                inFlightUploads.remove(fileKey)
                 // Only delete local capture after confirmed upload (never leak covert captures to public Downloads)
                 if (uploadSuccessful && file.exists()) {
                     try {

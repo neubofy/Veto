@@ -74,8 +74,15 @@ class CommandExecutionWorker(
         } catch (e: Exception) {
             val encRepo = com.neubofy.veto.data.EncryptedSettingsRepository.getInstance(applicationContext)
             val isCloudEnabled = encRepo.isTransportEnabled("cloud")
+            val knownKeywords = com.neubofy.veto.commands.availableCommands(applicationContext).map { it.keyword.lowercase() }.toSet()
             val baseCmdName = command.trim().split(Regex("\\s+")).let { parts ->
-                if (parts.size >= 2) parts[1].lowercase() else parts.firstOrNull()?.lowercase() ?: "unknown"
+                val second = parts.getOrNull(1)?.lowercase()
+                val third = parts.getOrNull(2)?.lowercase()
+                when {
+                    second != null && second in knownKeywords -> second
+                    third != null && third in knownKeywords -> third
+                    else -> "command"
+                }
             }
 
             if (e is kotlinx.coroutines.CancellationException) {

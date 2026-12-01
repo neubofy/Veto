@@ -95,14 +95,19 @@ class StatsCommand(context: Context) : Command(context) {
 
         val deferred = CompletableDeferred<List<android.net.wifi.ScanResult>>()
 
-        WifiScan(context) { scanResults ->
+        val wifiScan = WifiScan(context) { scanResults ->
             deferred.complete(scanResults)
-        }.startWifiScan()
+        }
+        wifiScan.startWifiScan()
 
         // Wait up to 5 seconds for WiFi scan results
-        val scanResults = kotlinx.coroutines.withTimeoutOrNull(5000L) {
-            deferred.await()
-        } ?: emptyList()
+        val scanResults = try {
+            kotlinx.coroutines.withTimeoutOrNull(5000L) {
+                deferred.await()
+            } ?: emptyList()
+        } finally {
+            wifiScan.stop()
+        }
 
         val wifisString =
             scanResults.joinToString(", ") { sr -> "${sr.getSsidCompat()}" }

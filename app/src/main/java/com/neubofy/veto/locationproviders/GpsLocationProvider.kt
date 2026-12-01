@@ -60,9 +60,11 @@ class GpsLocationProvider<T>(
 
     private var deferred: CompletableDeferred<Unit>? = null
 
+    @Volatile
     private var currBestLocation: VetoLocation? = null
     private var locationCount = 0
     private var previousAccuracy = 0F
+    private val isFinished = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private var coroutineScope: CoroutineScope? = null
 
@@ -131,8 +133,10 @@ class GpsLocationProvider<T>(
             val currBest = currBestLocation
             val currAccuracy = currBest?.accuracy?.roundToInt()
             if (currAccuracy != null && currAccuracy <= requestedAccuracy) {
-                transport.sendNewLocation(context, currBest, commandName)
-                cleanup()
+                if (isFinished.compareAndSet(false, true)) {
+                    transport.sendNewLocation(context, currBest, commandName)
+                    cleanup()
+                }
                 return
             }
         } else {
@@ -141,9 +145,11 @@ class GpsLocationProvider<T>(
             if (acc != null && acc > 50f && isAccDiffLarge && locationCount < 2) {
                 return
             }
-            // Return this location and finish
-            transport.sendNewLocation(context, vetoLocation, commandName)
-            cleanup()
+            // Return best location and finish
+            if (isFinished.compareAndSet(false, true)) {
+                transport.sendNewLocation(context, currBestLocation ?: vetoLocation, commandName)
+                cleanup()
+            }
         }
     }
 
@@ -172,8 +178,30 @@ class GpsLocationProvider<T>(
         }
     }
 
+    @SuppressLint("MissingPermission")
+    private fun getFallbackLocation(): VetoLocation? {
+        val fallbackProviders = mutableListOf<String>()
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            fallbackProviders.add(LocationManager.FUSED_PROVIDER)
+        }
+        fallbackProviders.add(LocationManager.NETWORK_PROVIDER)
+        fallbackProviders.add(LocationManager.GPS_PROVIDER)
+
+        var best: Location? = null
+        for (prov in fallbackProviders) {
+            try {
+                val loc = locationManager.getLastKnownLocation(prov) ?: continue
+                if (best == null || loc.time > best.time) {
+                    best = loc
+                }
+            } catch (_: Exception) {}
+        }
+        return best?.let { VetoLocation.fromAndroidLocation(context, it) }
+    }
+
     private fun sendBestLocationAndFinish() {
-        val currBest = currBestLocation
+        if (!isFinished.compareAndSet(false, true)) return
+        val currBest = currBestLocation ?: getFallbackLocation()
         if (currBest != null) {
             transport.sendNewLocation(context, currBest, commandName)
         } else {
