@@ -661,3 +661,13 @@ html, body { overflow-x: clip; max-width: 100%; }
   .veto-footer-bottom { flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) { .veto-home *, .veto-home *::before, .veto-home *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+
+.veto-tech-section { border-top: 1px solid var(--border-light); }
+.veto-tech-details { border: 1px solid var(--glass-border); border-radius: 14px; background: var(--glass-bg); padding: 1rem 1.2rem; }
+.veto-tech-details summary { cursor: pointer; color: var(--text-primary); font-weight: 700; }
+.veto-tech-content { max-width: 820px; padding-top: 1rem; color: var(--text-secondary); font-size: 0.92rem; line-height: 1.7; }
+.veto-tech-content h3 { color: var(--text-primary); font-size: 0.98rem; margin: 1rem 0 0.35rem; }
+.veto-tech-content ol { padding-left: 1.35rem; margin-top: 0.45rem; }
+.veto-tech-content li { padding-left: 0.2rem; margin: 0.2rem 0; }
+.veto-tech-content a { color: #58a6ff; }
+@media (max-width: 640px) { .veto-hero h1 { font-size: clamp(2.35rem, 11vw, 3.5rem) !important; } }
