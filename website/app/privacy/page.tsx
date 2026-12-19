@@ -76,7 +76,7 @@ export default function PrivacyPage() {
         <section className="legal-section" id="childrens-privacy">
           <h2>6. Children’s Privacy</h2>
           <p>
-            Veto is not directed to individuals under 18 without parental or guardian consent. If we learn that personal data has been collected from a person under 18 without proper consent, contact <a href="mailto:privacy@neubofy.in">privacy@neubofy.in</a> so we can promptly review and delete that information as appropriate.
+            Veto is not directed to individuals under 18 without parental or guardian consent. If we learn that personal data has been collected from a person under 18 without proper consent, contact <a href="mailto:privacy@neubofy.in">privacy@neubofy.in</a> for prompt deletion.
           </p>
         </section>
 
