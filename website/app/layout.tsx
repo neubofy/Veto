@@ -6,16 +6,56 @@ import SmoothScroll from './SmoothScroll';
 
 const inter = Inter({ subsets: ['latin'] });
 
+const siteName = 'Veto';
+const siteDescription =
+  'Free, open-source Android phone recovery and anti-theft app. Locate, lock, ring and secure your phone remotely through a web dashboard, SMS or messaging-app replies.';
+
 export const metadata: Metadata = {
-  title: 'Veto - Next-Gen Android Security',
-  description: 'Control, locate, and secure your Android device remotely with military-grade precision.',
+  metadataBase: new URL('https://veto.neubofy.in'),
+  title: 'Veto — Open-Source Android Phone Recovery & Anti-Theft',
+  description: siteDescription,
+  applicationName: siteName,
+  category: 'technology',
+  creator: 'Neubofy',
+  publisher: 'Neubofy',
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      noimageindex: false,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+      'max-video-preview': -1,
+    },
+  },
+  openGraph: {
+    type: 'website',
+    url: 'https://veto.neubofy.in',
+    siteName,
+    title: 'Veto — Open-Source Android Phone Recovery & Anti-Theft',
+    description: siteDescription,
+    locale: 'en_US',
+    images: [{ url: '/icon.png', alt: 'Veto Android recovery app' }],
+  },
+  twitter: {
+    card: 'summary',
+    title: 'Veto — Open-Source Android Phone Recovery & Anti-Theft',
+    description: siteDescription,
+    images: ['/icon.png'],
+  },
+  icons: {
+    icon: '/icon.png',
+    apple: '/icon.png',
+  },
 };
 
 export default function RootLayout({
   children,
-}: {
+}: Readonly<{
   children: React.ReactNode;
-}) {
+}>) {
   return (
     <html lang="en">
       <body className={inter.className}>
