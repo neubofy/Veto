@@ -671,3 +671,65 @@ html, body { overflow-x: clip; max-width: 100%; }
 .veto-tech-content li { padding-left: 0.2rem; margin: 0.2rem 0; }
 .veto-tech-content a { color: #58a6ff; }
 @media (max-width: 640px) { .veto-hero h1 { font-size: clamp(2.35rem, 11vw, 3.5rem) !important; } }
+
+/* Neubofy brand treatment: titanium white, metallic black and orange */
+.veto-home {
+  --bg-color: #0b0d10;
+  --glass-bg: linear-gradient(145deg, rgba(30, 33, 38, 0.96), rgba(19, 21, 25, 0.96));
+  --glass-border: rgba(222, 227, 233, 0.15);
+  --text-primary: #f1f3f5;
+  --text-secondary: #c0c5cc;
+  --text-muted: #9299a3;
+  --primary-color: #ff7417;
+  --primary-hover: #e85e08;
+  --overlay-bg: #111419;
+  --border-light: rgba(230, 234, 239, 0.1);
+  --nav-bg: rgba(11, 13, 16, 0.94);
+  --code-bg: rgba(0, 0, 0, 0.42);
+  --btn-bg: rgba(235, 239, 243, 0.07);
+  --btn-hover: rgba(255, 116, 23, 0.13);
+  background: #0b0d10;
+  color: var(--text-primary);
+}
+.veto-home .veto-nav { border-color: rgba(230,234,239,.12); box-shadow: 0 8px 28px rgba(0,0,0,.22); }
+.veto-home .veto-brand span, .veto-home .veto-footer-brand strong { color: #f1f3f5; }
+.veto-home .veto-brand small { color: #aab1ba; }
+.veto-home .veto-hero { background: radial-gradient(ellipse at 75% 35%, rgba(255,116,23,.12), transparent 42%), #0b0d10; }
+.veto-home .veto-hero-glow { background: radial-gradient(circle, rgba(255,116,23,.2), transparent 68%); }
+.veto-home .veto-eyebrow, .veto-home .veto-kicker { color: #ff8a3d; }
+.veto-home .veto-hero h1 span { background: linear-gradient(100deg, #ff7417 0%, #ff9a52 42%, #e7eaee 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.veto-home .veto-hero-copy { color: #c5cad1; }
+.veto-home .veto-origin, .veto-home .veto-band { background: #111419; border-color: rgba(230,234,239,.1); }
+.veto-home .veto-grid article { background: linear-gradient(145deg, #1b1e23, #14171b) !important; border-color: rgba(230,234,239,.13) !important; box-shadow: 0 12px 34px rgba(0,0,0,.2); }
+.veto-home .veto-grid h3 { color: #f1f3f5; }
+.veto-home .veto-grid p, .veto-home .veto-section-heading p { color: #c0c5cc; }
+.veto-home .veto-origin p { color: #c0c5cc !important; }
+.veto-home .veto-origin a, .veto-home .veto-tech-content a { color: #ff914d; }
+.veto-home .veto-command-list, .veto-home .veto-tech-details { background: #15181d; border-color: rgba(230,234,239,.14); }
+.veto-home .veto-command-row { border-color: rgba(230,234,239,.1); }
+.veto-home .veto-command-row code { color: #ff914d; }
+.veto-home .veto-command-row p, .veto-home .veto-permission-note { color: #c0c5cc; }
+.veto-home .veto-permission-note { background: #15181d; border-color: rgba(230,234,239,.14); }
+.veto-home .veto-permission-note strong, .veto-home .veto-tech-details summary { color: #f1f3f5; }
+.veto-home .veto-footer { background: #090b0e; border-color: rgba(230,234,239,.12); }
+.veto-home .veto-footer h3, .veto-home .veto-profile-card strong { color: #f1f3f5; }
+.veto-home .veto-footer-links a, .veto-home .veto-email-list a, .veto-home .veto-profile-card span { color: #c0c5cc; }
+.veto-home .veto-footer-links a:hover, .veto-home .veto-email-list a:hover, .veto-home .veto-profile-card a { color: #ff914d; }
+.veto-home .veto-profile-card { background: linear-gradient(145deg, #1c2025, #111419); border-color: rgba(230,234,239,.15); box-shadow: 0 14px 36px rgba(0,0,0,.24); }
+.veto-home .veto-footer-bottom { border-color: rgba(230,234,239,.12); color: #9299a3; }
+.veto-home .btn { background: rgba(235,239,243,.07); border: 1px solid rgba(235,239,243,.2); color: #f1f3f5; }
+.veto-home .btn:hover { background: rgba(255,116,23,.12); border-color: rgba(255,116,23,.7); color: #fff; }
+.veto-home .btn.btn-primary { background: linear-gradient(135deg, #ff812b, #e95f08); border-color: #ff812b; color: #fff; box-shadow: 0 8px 24px rgba(255,104,17,.22); }
+.veto-home .btn.btn-primary:hover { background: linear-gradient(135deg, #ff934d, #f16b16); border-color: #ff934d; }
+.veto-home .veto-download-button { border-color: rgba(255,145,77,.55); }
+.veto-home .veto-download-count { color: #e6e9ed; }
+.veto-home .veto-download-count strong { color: #ff914d; font-size: .96rem; font-weight: 800; }
+.veto-home .veto-meta-line { color: #aab1ba; }
+.veto-home .veto-meta-line span + span::before { color: #ff7417; }
+@media (max-width: 640px) {
+  .veto-home .veto-nav { background: rgba(11,13,16,.98); }
+  .veto-home .veto-hero { padding-top: 3.25rem; }
+  .veto-home .veto-meta-line { gap: .55rem .8rem; }
+  .veto-home .veto-grid article { padding: 1.15rem !important; }
+  .veto-home .veto-footer-grid { gap: 1.5rem; }
+}
