@@ -7,7 +7,7 @@ import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import { accountManager } from '@/lib/accountManager';
 import { getAccountFirebase } from '@/lib/firebaseMultiAuth';
 import { motion } from 'framer-motion';
-import { ArrowUpRight, BellRing, Camera, Github, LockKeyhole, MapPin, MessageSquare, Radio, ShieldCheck, Smartphone } from 'lucide-react';
+import { ArrowUpRight, BellRing, Camera, Code2, LockKeyhole, MapPin, MessageSquare, Radio, ShieldCheck, Smartphone } from 'lucide-react';
 
 const structuredData = {
   '@context': 'https://schema.org',
@@ -231,7 +231,7 @@ export default function LandingPage() {
             rel="noopener noreferrer"
             style={{ padding: '0.9rem 1.35rem' }}
           >
-            <Github size={17} /> View source
+            <Code2 size={17} /> View source
           </a>
         </div>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', lineHeight: 1.6, marginTop: '1.5rem' }}>
