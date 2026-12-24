@@ -1,3 +1,4 @@
+import Script from "next/script";
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
@@ -63,6 +64,11 @@ export default function RootLayout({
           {children}
           <Analytics />
         </SmoothScroll>
+        <Script
+          src="https://static.cloudflareinsights.com/beacon.min.js"
+          data-cf-beacon={'{"token":"6932694c20354e3caac6fdb46c307ec0"}'}
+          strategy="afterInteractive"
+        />
       </body>
     </html>
   );
